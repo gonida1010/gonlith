@@ -1,6 +1,7 @@
 # 저장소·재생 검증 상태·검색 색인을 묶어 기억 저장·검색·휴지통 이동을 제공하는 서비스 계층 (docs/design.md §7, §9, §11)
 from collections import Counter
 from datetime import datetime, timedelta, timezone
+import difflib
 from pathlib import Path
 
 from gonlith import entries
@@ -8,9 +9,34 @@ from gonlith.index import SearchIndex, dedup_hash
 from gonlith.store import Store, StoreError, sync_folder_warning
 from gonlith.verify import extend, read_content, replay, sync_checkpoint, verify_with_checkpoint
 
+_UNSET = object()
+
 
 class ServiceError(ValueError):
     pass
+
+
+def _memory_summary(memory, content):
+    return {
+        "id": memory["position"],
+        "content": content,
+        "category": memory["category"],
+        "space": memory["space"],
+        "tags": list(memory["tags"]),
+        "origin": memory["origin"],
+        "source": memory["source"],
+        "writer": memory["writer"],
+        "client": memory["client"],
+        "recorded_at": memory["recorded_at"],
+        "updated_at": memory["updated_at"],
+        "valid_from": memory["valid_from"],
+        "valid_to": memory["valid_to"],
+        "status": memory["status"],
+        "pinned": memory["pinned"],
+        "version": memory["version"],
+        "derived_from": list(memory["derived_from"]),
+        "integrity": memory["integrity"],
+    }
 
 
 class MemoryService:
@@ -90,6 +116,36 @@ class MemoryService:
                     )
             if position in self.state.archives:
                 self.index.remove(self.state.archives[position], self._root(), log_size=self.state.size)
+            if position in self.state.revisions:
+                target_id = self.state.revisions[position]
+                target = self.state.memories.get(target_id)
+                if target is not None and target["status"] == "active":
+                    content = read_content(self.state, self.store, target_id)
+                    if content is not None:
+                        self.index.add(
+                            target_id,
+                            target["space"],
+                            content,
+                            self._root(),
+                            tags=target["tags"],
+                            category=target["category"],
+                            log_size=self.state.size,
+                        )
+            if position in self.state.restores:
+                target_id = self.state.restores[position]
+                target = self.state.memories.get(target_id)
+                if target is not None and target["status"] == "active":
+                    content = read_content(self.state, self.store, target_id)
+                    if content is not None:
+                        self.index.add(
+                            target_id,
+                            target["space"],
+                            content,
+                            self._root(),
+                            tags=target["tags"],
+                            category=target["category"],
+                            log_size=self.state.size,
+                        )
 
     def refresh(self):
         version = self.store.data_version()
@@ -188,7 +244,8 @@ class MemoryService:
         if as_of is not None and not entries.is_valid_instant(as_of):
             raise ServiceError(f"invalid as_of instant {as_of!r}")
         scope = list(dict.fromkeys(spaces or [self.default_space, self.personal_space]))
-        fetch_limit = max(limit * 4, max_limit) if as_of is not None else limit
+        pinned_boost = float(self.settings["search"]["pinned_boost"])
+        fetch_limit = max(limit * 4, max_limit)
         results, warnings = [], []
         if self._sync_warning:
             warnings.append(self._sync_warning)
@@ -202,11 +259,13 @@ class MemoryService:
             if content is None:
                 warnings.append(f"memory {position} failed its integrity check and was withheld")
                 continue
-            results.append(dict(memory, id=position, content=content, score=score))
-            if memory["origin"] == "external" and position not in self._recent_external_ids:
-                self._recent_external_ids.append(position)
-            if len(results) >= limit:
-                break
+            boosted = score * pinned_boost if memory["pinned"] else score
+            results.append(dict(memory, id=position, content=content, score=boosted))
+        results.sort(key=lambda item: item["score"], reverse=True)
+        results = results[:limit]
+        for memory in results:
+            if memory["origin"] == "external" and memory["id"] not in self._recent_external_ids:
+                self._recent_external_ids.append(memory["id"])
         if not self.state.ok:
             warnings.append(f"store integrity problems: {len(self.state.problems)} (run `gonlith verify`)")
         return {"results": results, "warnings": warnings, "spaces": scope}
@@ -217,11 +276,248 @@ class MemoryService:
         if memory is None or memory["status"] != "active":
             raise ServiceError(f"{memory_id} is not an active memory")
         try:
-            self.store.append_archive(memory_id, writer=writer, client=client, session=self.session, reason=reason)
+            position = self.store.append_archive(memory_id, writer=writer, client=client, session=self.session, reason=reason)
         except (StoreError, entries.EntryError) as error:
             raise ServiceError(str(error)) from error
         self._advance()
-        return {"id": memory_id, "status": "archived"}
+        return {"id": memory_id, "status": "archived", "event_position": position}
+
+    def restore(self, memory_id, *, client=None, writer="human", reason=None):
+        self.refresh()
+        memory = self.state.memories.get(memory_id)
+        if memory is None or memory["status"] != "archived":
+            raise ServiceError(f"{memory_id} is not in the trash")
+        try:
+            position = self.store.append_restore(memory_id, writer=writer, client=client, session=self.session, reason=reason)
+        except (StoreError, entries.EntryError) as error:
+            raise ServiceError(str(error)) from error
+        self._advance()
+        return {"id": memory_id, "status": "active", "event_position": position}
+
+    def revise(
+        self,
+        memory_id,
+        *,
+        content=_UNSET,
+        category=_UNSET,
+        space=_UNSET,
+        tags=_UNSET,
+        valid_from=_UNSET,
+        valid_to=_UNSET,
+        pinned=_UNSET,
+        client=None,
+        writer="human",
+        reason=None,
+    ):
+        self.refresh()
+        memory = self.state.memories.get(memory_id)
+        if memory is None or memory["status"] != "active":
+            raise ServiceError(f"{memory_id} is not an active memory")
+        current_content = read_content(self.state, self.store, memory_id)
+        if current_content is None:
+            raise ServiceError(f"{memory_id} failed its integrity check")
+        new_content = current_content if content is _UNSET else content
+        if not isinstance(new_content, str) or new_content == "":
+            raise ServiceError("content must be a non-empty string")
+        if len(new_content) > self.settings["limits"]["max_content_chars"]:
+            raise ServiceError(f"content exceeds max_content_chars ({self.settings['limits']['max_content_chars']})")
+        new_category = memory["category"] if category is _UNSET else category
+        if new_category not in self.settings["memory"]["categories"]:
+            raise ServiceError(f"invalid category {new_category!r}")
+        new_space = memory["space"] if space is _UNSET else space
+        new_tags = list(memory["tags"]) if tags is _UNSET else [t.strip() for t in tags if isinstance(t, str) and t.strip()]
+        new_valid_from = memory["valid_from"] if valid_from is _UNSET else (valid_from or None)
+        new_valid_to = memory["valid_to"] if valid_to is _UNSET else (valid_to or None)
+        new_pinned = memory["pinned"] if pinned is _UNSET else bool(pinned)
+        try:
+            position = self.store.append_revise(
+                memory_id,
+                new_content,
+                space=new_space,
+                category=new_category,
+                valid_from=new_valid_from,
+                valid_to=new_valid_to,
+                tags=new_tags,
+                pinned=new_pinned,
+                writer=writer,
+                client=client,
+                session=self.session,
+                reason=reason,
+                dedup_norm_hash=dedup_hash(new_content),
+            )
+        except (StoreError, entries.EntryError) as error:
+            raise ServiceError(str(error)) from error
+        self._advance()
+        updated = self.state.memories[memory_id]
+        return {"id": memory_id, "version": updated["version"], "event_position": position, "pinned": updated["pinned"]}
+
+    def undo(self, event_position, *, client=None, writer="human"):
+        self.refresh()
+        event = next((item for item in self.state.events if item["position"] == event_position), None)
+        if event is None:
+            raise ServiceError(f"event {event_position} not found")
+        target_id = event["target"]
+        memory = self.state.memories.get(target_id)
+        if memory is None:
+            raise ServiceError(f"memory {target_id} not found")
+        kind = event["kind"]
+        reason = f"undo:#{event_position}"
+        if kind == "archive":
+            outcome = self.restore(target_id, client=client, writer=writer, reason=reason)
+            return {"undone_position": event_position, "action": "restore", **outcome}
+        if kind in ("restore", "memory"):
+            outcome = self.forget(target_id, client=client, writer=writer, reason=reason)
+            return {"undone_position": event_position, "action": "archive", **outcome}
+        if kind == "revise":
+            versions = memory["versions"]
+            idx = next((i for i, v in enumerate(versions) if v["position"] == event_position), None)
+            if idx is None or idx == 0:
+                raise ServiceError(f"cannot find previous version before event {event_position}")
+            previous = versions[idx - 1]
+            prev_content = read_content(self.state, self.store, target_id, version_position=previous["position"])
+            if prev_content is None:
+                raise ServiceError(f"previous version {previous['position']} content is unavailable")
+            outcome = self.revise(
+                target_id,
+                content=prev_content,
+                space=previous["space"],
+                category=previous["category"],
+                tags=previous["tags"],
+                valid_from=previous["valid_from"],
+                valid_to=previous["valid_to"],
+                pinned=previous["pinned"],
+                client=client,
+                writer=writer,
+                reason=reason,
+            )
+            return {"undone_position": event_position, "action": "revise", **outcome}
+        raise ServiceError(f"cannot undo event kind {kind!r}")
+
+    def revert_to_version(self, memory_id, version_position, *, client=None, writer="human"):
+        self.refresh()
+        memory = self.state.memories.get(memory_id)
+        if memory is None or memory["status"] != "active":
+            raise ServiceError(f"{memory_id} is not an active memory")
+        snapshot = next((v for v in memory["versions"] if v["position"] == version_position), None)
+        if snapshot is None:
+            raise ServiceError(f"version {version_position} not found for memory {memory_id}")
+        content = read_content(self.state, self.store, memory_id, version_position=version_position)
+        if content is None:
+            raise ServiceError(f"version {version_position} content is unavailable")
+        return self.revise(
+            memory_id,
+            content=content,
+            space=snapshot["space"],
+            category=snapshot["category"],
+            tags=snapshot["tags"],
+            valid_from=snapshot["valid_from"],
+            valid_to=snapshot["valid_to"],
+            pinned=snapshot["pinned"],
+            client=client,
+            writer=writer,
+            reason=f"revert:v{snapshot['version']}",
+        )
+
+    def list_memories(self, *, space=None, category=None, status="active", origin=None, query=None, limit=None):
+        self.refresh()
+        effective_limit = limit or self.settings["web"]["list_limit"]
+        items = []
+        if query and query.strip() and status == "active":
+            spaces = [space] if space else sorted({m["space"] for m in self.state.memories.values() if m["status"] == "active"})
+            if spaces:
+                found = self.search(query.strip(), spaces=spaces, limit=min(effective_limit, self.settings["search"]["max_limit"]))
+                for memory in found["results"]:
+                    if category and memory["category"] != category:
+                        continue
+                    if origin and memory["origin"] != origin:
+                        continue
+                    items.append(_memory_summary(self.state.memories[memory["id"]], memory["content"]))
+        else:
+            needle = query.strip().casefold() if query and query.strip() else None
+            ordered = sorted(
+                self.state.memories.values(),
+                key=lambda m: (m["pinned"], m["updated_at"], m["position"]),
+                reverse=True,
+            )
+            for memory in ordered:
+                if status and status != "all" and memory["status"] != status:
+                    continue
+                if space and memory["space"] != space:
+                    continue
+                if category and memory["category"] != category:
+                    continue
+                if origin and memory["origin"] != origin:
+                    continue
+                content = read_content(self.state, self.store, memory["position"])
+                if content is None:
+                    continue
+                if needle and needle not in content.casefold() and not any(needle in t.casefold() for t in memory["tags"]):
+                    continue
+                items.append(_memory_summary(memory, content))
+                if len(items) >= effective_limit:
+                    break
+        all_spaces = sorted({m["space"] for m in self.state.memories.values()})
+        return {
+            "items": items,
+            "spaces": all_spaces,
+            "categories": list(self.settings["memory"]["categories"]),
+            "status": self.status(),
+        }
+
+    def get_memory(self, memory_id):
+        self.refresh()
+        memory = self.state.memories.get(memory_id)
+        if memory is None:
+            raise ServiceError(f"memory {memory_id} not found")
+        current_content = read_content(self.state, self.store, memory_id)
+        versions = []
+        prev_text = None
+        for snapshot in memory["versions"]:
+            text = read_content(self.state, self.store, memory_id, version_position=snapshot["position"])
+            diff_lines = []
+            if prev_text is not None and text is not None:
+                diff_lines = list(
+                    difflib.unified_diff(
+                        prev_text.splitlines(),
+                        text.splitlines(),
+                        fromfile=f"v{snapshot['version'] - 1}",
+                        tofile=f"v{snapshot['version']}",
+                        lineterm="",
+                    )
+                )
+            versions.append({**snapshot, "content": text, "diff": diff_lines})
+            if text is not None:
+                prev_text = text
+        return {**_memory_summary(memory, current_content), "versions": list(reversed(versions))}
+
+    def about_me(self):
+        self.refresh()
+        grouped = {}
+        ordered = sorted(
+            (m for m in self.state.memories.values() if m["status"] == "active" and m["space"] == self.personal_space),
+            key=lambda m: (m["pinned"], m["updated_at"], m["position"]),
+            reverse=True,
+        )
+        for memory in ordered:
+            content = read_content(self.state, self.store, memory["position"])
+            if content is None:
+                continue
+            grouped.setdefault(memory["category"], []).append(_memory_summary(memory, content))
+        return {"space": self.personal_space, "categories": grouped, "status": self.status()}
+
+    def history(self, *, limit=None):
+        self.refresh()
+        effective_limit = limit or self.settings["web"]["history_limit"]
+        recent = list(reversed(self.state.events[-effective_limit:]))
+        enriched = []
+        for event in recent:
+            target = self.state.memories.get(event["target"])
+            preview = None
+            if target is not None:
+                vpos = event["position"] if event["kind"] in ("memory", "revise") else None
+                preview = read_content(self.state, self.store, event["target"], version_position=vpos)
+            enriched.append({**event, "preview": preview, "target_status": target["status"] if target else None})
+        return {"events": enriched, "status": self.status()}
 
     def profile(self, space=None):
         self.refresh()

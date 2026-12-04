@@ -40,7 +40,18 @@ def test_tools_are_listed_with_configured_descriptions(server):
         return await client.list_tools()
 
     tools = {tool.name: tool for tool in run(app, steps).tools}
-    assert set(tools) == {"remember", "search", "forget"}
+    model_tools = {
+        name
+        for name, tool in tools.items()
+        if not tool.meta or "model" in tool.meta.get("ui", {}).get("visibility", ["model"])
+    }
+    app_only_tools = {
+        name
+        for name, tool in tools.items()
+        if tool.meta and tool.meta.get("ui", {}).get("visibility") == ["app"]
+    }
+    assert model_tools == {"remember", "search", "forget", "manage"}
+    assert {"ui_about_me", "ui_list", "ui_get", "ui_create", "ui_revise", "ui_archive", "ui_restore", "ui_revert", "ui_history", "ui_undo"} <= app_only_tools
     assert tools["remember"].description == settings["server"]["remember_description"]
     properties = tools["remember"].input_schema["properties"]
     schema_text = json.dumps(properties)
@@ -205,3 +216,53 @@ def test_laundering_notice_appears_after_reading_external_memory(server):
     assert after.structured_content["laundering_suspected"] is True
     assert after.structured_content["derived_from"] == [ext.structured_content["id"]]
     assert "derived_from=" in text_of(after)
+
+
+def test_mcp_apps_ui_resource_fallback_and_round_trip(server):
+    from mcp.server.apps import APP_MIME_TYPE, EXTENSION_ID
+
+    app, settings = server
+    app_uri = settings["server"]["ui_app_uri"]
+
+    async def fallback_steps(client):
+        resources = await client.list_resources()
+        ui_doc = await client.read_resource(app_uri)
+        managed = await client.call_tool("manage", {})
+        created = await client.call_tool("ui_create", {"content": "앱에서 추가한 기억", "category": "preference"})
+        mid = created.structured_content["id"]
+        revised = await client.call_tool("ui_revise", {"id": mid, "content": "앱에서 수정한 기억", "pinned": True})
+        detail = await client.call_tool("ui_get", {"id": mid})
+        about = await client.call_tool("ui_about_me", {})
+        archived = await client.call_tool("ui_archive", {"id": mid})
+        restored = await client.call_tool("ui_restore", {"id": mid})
+        hist = await client.call_tool("ui_history", {})
+        undone = await client.call_tool("ui_undo", {"position": revised.structured_content["event_position"]})
+        after_undo = await client.call_tool("ui_get", {"id": mid})
+        return resources, ui_doc, managed, detail, about, archived, restored, hist, undone, after_undo
+
+    resources, ui_doc, managed, detail, about, archived, restored, hist, undone, after_undo = run(app, fallback_steps)
+    ui_res = next(r for r in resources.resources if str(r.uri) == app_uri)
+    assert ui_res.mime_type == APP_MIME_TYPE
+    html = ui_doc.contents[0].text
+    assert "Gonlith" in html and "AI가 아는 나" in html
+    assert all(jargon not in html for jargon in ("Merkle", "DSSE", "WAL"))
+    assert managed.structured_content["apps_ui"] is False
+    assert "127.0.0.1" in text_of(managed)
+    assert detail.structured_content["version"] == 2 and detail.structured_content["pinned"] is True
+    assert len(detail.structured_content["versions"]) == 2
+    assert about.structured_content["categories"]["preference"][0]["content"] == "앱에서 수정한 기억"
+    assert archived.structured_content["status"] == "archived"
+    assert restored.structured_content["status"] == "active"
+    assert len(hist.structured_content["events"]) >= 4
+    assert undone.structured_content["action"] == "revise"
+    assert after_undo.structured_content["content"] == "앱에서 추가한 기억"
+
+    async def apps_client_steps():
+        from mcp.client.extension import advertise
+
+        ext = advertise(EXTENSION_ID, {"mimeTypes": [APP_MIME_TYPE]})
+        async with Client(app, extensions=[ext]) as client:
+            return await client.call_tool("manage", {})
+
+    apps_managed = anyio.run(apps_client_steps)
+    assert apps_managed.structured_content["apps_ui"] is True

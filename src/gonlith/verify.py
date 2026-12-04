@@ -23,6 +23,9 @@ class VerifiedLog:
     frontier: Frontier = field(default_factory=Frontier)
     memories: dict = field(default_factory=dict)
     archives: dict = field(default_factory=dict)
+    revisions: dict = field(default_factory=dict)
+    restores: dict = field(default_factory=dict)
+    events: list = field(default_factory=list)
     problems: list = field(default_factory=list)
     first_bad_position: int | None = None
     _roots_cache: dict = field(default_factory=dict)
@@ -178,16 +181,147 @@ def _apply(state, store, position, entry):
         target["status"] = "archived"
         target["archived_at"] = position
         state.archives[position] = body["target"]
+        state.events.append(
+            {
+                "position": position,
+                "kind": "archive",
+                "target": body["target"],
+                "recorded_at": body["recorded_at"],
+                "writer": body["writer"],
+                "client": body["client"],
+                "space": target["space"],
+                "category": target["category"],
+                "reason": body["reason"],
+            }
+        )
+        return
+    if body["kind"] == "restore":
+        target = state.memories.get(body["target"])
+        if target is None or target["status"] != "archived":
+            _fail(state, position, f"restore target {body['target']} is not an archived memory")
+            return
+        target["status"] = "active"
+        target["archived_at"] = None
+        state.restores[position] = body["target"]
+        state.events.append(
+            {
+                "position": position,
+                "kind": "restore",
+                "target": body["target"],
+                "recorded_at": body["recorded_at"],
+                "writer": body["writer"],
+                "client": body["client"],
+                "space": target["space"],
+                "category": target["category"],
+                "reason": body["reason"],
+            }
+        )
+        return
+    if body["kind"] == "revise":
+        target = state.memories.get(body["target"])
+        if target is None or target["status"] != "active":
+            _fail(state, position, f"revise target {body['target']} is not an active memory")
+            return
+        version_integrity = "ok"
+        if not _content_ok(store, position, body["content_hash"]):
+            version_integrity = "broken"
+            state.problems.append(Problem(position, "content missing or hash mismatch"))
+        target["version"] += 1
+        target["content_position"] = position
+        target["content_hash"] = body["content_hash"]
+        target["space"] = body["space"]
+        target["category"] = body["category"]
+        target["tags"] = list(body["tags"])
+        target["valid_from"] = body["valid_from"]
+        target["valid_to"] = body["valid_to"]
+        target["pinned"] = body["pinned"]
+        target["updated_at"] = body["recorded_at"]
+        target["integrity"] = version_integrity
+        target["versions"].append(
+            {
+                "version": target["version"],
+                "position": position,
+                "content_hash": body["content_hash"],
+                "space": body["space"],
+                "category": body["category"],
+                "tags": list(body["tags"]),
+                "valid_from": body["valid_from"],
+                "valid_to": body["valid_to"],
+                "pinned": body["pinned"],
+                "recorded_at": body["recorded_at"],
+                "writer": body["writer"],
+                "client": body["client"],
+                "reason": body["reason"],
+                "integrity": version_integrity,
+            }
+        )
+        state.revisions[position] = body["target"]
+        state.events.append(
+            {
+                "position": position,
+                "kind": "revise",
+                "target": body["target"],
+                "recorded_at": body["recorded_at"],
+                "writer": body["writer"],
+                "client": body["client"],
+                "space": body["space"],
+                "category": body["category"],
+                "reason": body["reason"],
+                "version": target["version"],
+            }
+        )
         return
     for target in body["derived_from"]:
         if target not in state.memories:
             _fail(state, position, f"derived_from {target} is not a memory")
             return
-    memory = dict(body, position=position, integrity="ok", status="active", origin=entries.origin_of(body["source"]))
+    memory = dict(
+        body,
+        position=position,
+        content_position=position,
+        integrity="ok",
+        status="active",
+        origin=entries.origin_of(body["source"]),
+        pinned=False,
+        version=1,
+        updated_at=body["recorded_at"],
+    )
     if not _content_ok(store, position, body["content_hash"]):
         memory["integrity"] = "broken"
         state.problems.append(Problem(position, "content missing or hash mismatch"))
+    memory["versions"] = [
+        {
+            "version": 1,
+            "position": position,
+            "content_hash": body["content_hash"],
+            "space": body["space"],
+            "category": body["category"],
+            "tags": list(body["tags"]),
+            "valid_from": body["valid_from"],
+            "valid_to": body["valid_to"],
+            "pinned": False,
+            "recorded_at": body["recorded_at"],
+            "writer": body["writer"],
+            "client": body["client"],
+            "reason": None,
+            "integrity": memory["integrity"],
+        }
+    ]
     state.memories[position] = memory
+    state.events.append(
+        {
+            "position": position,
+            "kind": "memory",
+            "target": position,
+            "recorded_at": body["recorded_at"],
+            "writer": body["writer"],
+            "client": body["client"],
+            "space": body["space"],
+            "category": body["category"],
+            "reason": None,
+            "version": 1,
+        }
+    )
 
 
 def _replay_rows(state, store, start):
@@ -217,13 +351,27 @@ def extend(state, store):
     return state
 
 
-def read_content(state, store, position):
+def read_content(state, store, position, *, version_position=None):
     memory = state.memories.get(position)
-    if memory is None or memory["integrity"] != "ok":
+    if memory is None:
         return None
-    row = store.content_at(position)
-    if row is None or entries.content_hash(row[0], row[1]) != memory["content_hash"]:
-        memory["integrity"] = "broken"
-        state.problems.append(Problem(position, "content missing or hash mismatch"))
+    if version_position is None:
+        if memory["integrity"] != "ok":
+            return None
+        content_pos = memory["content_position"]
+        expected_hash = memory["content_hash"]
+        row = store.content_at(content_pos)
+        if row is None or entries.content_hash(row[0], row[1]) != expected_hash:
+            memory["integrity"] = "broken"
+            state.problems.append(Problem(content_pos, "content missing or hash mismatch"))
+            return None
+        return row[1].decode("utf-8")
+    snapshot = next((item for item in memory["versions"] if item["position"] == version_position), None)
+    if snapshot is None or snapshot["integrity"] != "ok":
+        return None
+    row = store.content_at(version_position)
+    if row is None or entries.content_hash(row[0], row[1]) != snapshot["content_hash"]:
+        snapshot["integrity"] = "broken"
+        state.problems.append(Problem(version_position, "content missing or hash mismatch"))
         return None
     return row[1].decode("utf-8")

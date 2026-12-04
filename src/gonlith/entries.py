@@ -39,6 +39,25 @@ MEMORY_FIELDS = frozenset(
     }
 )
 ARCHIVE_FIELDS = frozenset({"kind", "target", "recorded_at", "writer", "client", "session", "reason"})
+REVISE_FIELDS = frozenset(
+    {
+        "kind",
+        "target",
+        "space",
+        "category",
+        "content_hash",
+        "valid_from",
+        "valid_to",
+        "tags",
+        "pinned",
+        "recorded_at",
+        "writer",
+        "client",
+        "session",
+        "reason",
+    }
+)
+RESTORE_FIELDS = frozenset({"kind", "target", "recorded_at", "writer", "client", "session", "reason"})
 EXTERNAL_SOURCES = frozenset({"tool_output", "web", "file"})
 
 
@@ -229,6 +248,35 @@ def _validate_archive(body, position):
         raise EntryError("reason must be a string or null")
 
 
+def _validate_revise(body, position):
+    _require_fields(body, REVISE_FIELDS)
+    if not _is_position(body["target"]) or not 0 < body["target"] < position:
+        raise EntryError("revise target must be an earlier entry")
+    for name in ("space", "category"):
+        if not _is_nonempty_text(body[name]):
+            raise EntryError(f"{name} must be a non-empty string")
+    if not isinstance(body["content_hash"], str) or not HEX32_PATTERN.fullmatch(body["content_hash"]):
+        raise EntryError("content_hash must be 64 lowercase hex characters")
+    _validate_valid_time(body["valid_from"], body["valid_to"])
+    tags = body["tags"]
+    if not isinstance(tags, list) or not all(_is_nonempty_text(tag) for tag in tags) or tags != sorted(set(tags)):
+        raise EntryError("tags must be a sorted list of unique non-empty strings")
+    if not isinstance(body["pinned"], bool):
+        raise EntryError("pinned must be a boolean")
+    _validate_actor(body)
+    if body["reason"] is not None and not isinstance(body["reason"], str):
+        raise EntryError("reason must be a string or null")
+
+
+def _validate_restore(body, position):
+    _require_fields(body, RESTORE_FIELDS)
+    _validate_actor(body)
+    if not _is_position(body["target"]) or not 0 < body["target"] < position:
+        raise EntryError("restore target must be an earlier entry")
+    if body["reason"] is not None and not isinstance(body["reason"], str):
+        raise EntryError("reason must be a string or null")
+
+
 def validate(body, position):
     kind = body.get("kind")
     if position == 0:
@@ -239,6 +287,10 @@ def validate(body, position):
         _validate_memory(body, position)
     elif kind == "archive":
         _validate_archive(body, position)
+    elif kind == "revise":
+        _validate_revise(body, position)
+    elif kind == "restore":
+        _validate_restore(body, position)
     else:
         raise EntryError(f"unknown or misplaced kind {kind!r}")
 
@@ -276,6 +328,52 @@ def memory_body(*, space, category, digest, valid_from, valid_to, recorded_at, w
 def archive_body(*, target, recorded_at, writer, client, session, reason):
     return {
         "kind": "archive",
+        "target": target,
+        "recorded_at": recorded_at,
+        "writer": writer,
+        "client": client,
+        "session": session,
+        "reason": reason,
+    }
+
+
+def revise_body(
+    *,
+    target,
+    space,
+    category,
+    digest,
+    valid_from,
+    valid_to,
+    tags,
+    pinned,
+    recorded_at,
+    writer,
+    client,
+    session,
+    reason,
+):
+    return {
+        "kind": "revise",
+        "target": target,
+        "space": space,
+        "category": category,
+        "content_hash": digest,
+        "valid_from": valid_from,
+        "valid_to": valid_to,
+        "tags": sorted(set(tags)),
+        "pinned": bool(pinned),
+        "recorded_at": recorded_at,
+        "writer": writer,
+        "client": client,
+        "session": session,
+        "reason": reason,
+    }
+
+
+def restore_body(*, target, recorded_at, writer, client, session, reason):
+    return {
+        "kind": "restore",
         "target": target,
         "recorded_at": recorded_at,
         "writer": writer,

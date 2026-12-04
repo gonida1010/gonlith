@@ -1,0 +1,254 @@
+# 로컬호스트(127.0.0.1) 관리 화면 Starlette 앱과 MCP Apps 공용 정적 HTML 자산 로더 (docs/design.md §12.1)
+from contextlib import asynccontextmanager
+from importlib.resources import files
+import json
+import secrets
+from urllib.parse import urlparse
+import uuid
+
+from starlette.applications import Starlette
+from starlette.middleware.base import BaseHTTPMiddleware
+from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
+from starlette.routing import Route
+
+from gonlith.service import MemoryService, ServiceError
+
+
+def load_i18n():
+    return json.loads(files("gonlith.ui").joinpath("i18n.json").read_text(encoding="utf-8"))
+
+
+def render_ui_html(settings):
+    template = files("gonlith.ui").joinpath("app.html").read_text(encoding="utf-8")
+    i18n_json = json.dumps(load_i18n(), ensure_ascii=False)
+    locale_json = json.dumps(settings["web"]["default_locale"], ensure_ascii=False)
+    return template.replace("__GONLITH_I18N__", i18n_json).replace("__GONLITH_LOCALE__", locale_json)
+
+
+def _allowed_hosts(host, port, extra_hosts=()):
+    hosts = {host, f"{host}:{port}", "localhost", f"localhost:{port}"}
+    hosts.update(extra_hosts)
+    return hosts
+
+
+def _is_same_origin(origin_header, allowed_hosts):
+    if not origin_header:
+        return True
+    parsed = urlparse(origin_header)
+    if parsed.scheme not in ("http", "https"):
+        return False
+    return parsed.netloc in allowed_hosts
+
+
+def create_web_app(home, settings, *, default_space=None, host=None, port=None, extra_allowed_hosts=()):
+    web_settings = settings["web"]
+    bound_host = host or web_settings["host"]
+    bound_port = port if port is not None else web_settings["port"]
+    cookie_name = web_settings["cookie_name"]
+    token_bytes = int(web_settings["token_bytes"])
+    allowed_hosts = _allowed_hosts(bound_host, bound_port, extra_allowed_hosts)
+    launch_token = secrets.token_urlsafe(token_bytes)
+    token_state = {"launch": launch_token, "sessions": set()}
+    html_body = render_ui_html(settings)
+    holder = {}
+
+    @asynccontextmanager
+    async def lifespan(_app):
+        service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=default_space)
+        holder["service"] = service
+        try:
+            yield
+        finally:
+            service.close()
+            holder.clear()
+
+    def _service():
+        return holder["service"]
+
+    class LocalSecurityMiddleware(BaseHTTPMiddleware):
+        async def dispatch(self, request, call_next):
+            req_host = request.headers.get("host", "")
+            if req_host not in allowed_hosts:
+                return JSONResponse({"error": "invalid host"}, status_code=403)
+            if request.method in ("POST", "PUT", "PATCH", "DELETE"):
+                origin = request.headers.get("origin")
+                if not _is_same_origin(origin, allowed_hosts):
+                    return JSONResponse({"error": "cross-origin request blocked"}, status_code=403)
+            return await call_next(request)
+
+    def _is_authenticated(request):
+        session_cookie = request.cookies.get(cookie_name)
+        return bool(session_cookie and any(secrets.compare_digest(session_cookie, s) for s in token_state["sessions"]))
+
+    def _require_auth(request):
+        if not _is_authenticated(request):
+            return JSONResponse({"error": "unauthorized"}, status_code=401)
+        return None
+
+    async def auth_exchange(request):
+        provided = request.query_params.get("token", "")
+        current = token_state["launch"]
+        if not current or not secrets.compare_digest(provided, current):
+            return JSONResponse({"error": "invalid or already used launch token"}, status_code=403)
+        token_state["launch"] = None
+        session_id = secrets.token_urlsafe(token_bytes)
+        token_state["sessions"].add(session_id)
+        response = RedirectResponse(url="/", status_code=303)
+        response.set_cookie(cookie_name, session_id, httponly=True, samesite="strict", path="/")
+        return response
+
+    async def index_page(request):
+        if not _is_authenticated(request):
+            return HTMLResponse("Authentication required. Open the launch URL printed by `gonlith`.", status_code=401)
+        return HTMLResponse(html_body)
+
+    async def api_status(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        return JSONResponse(_service().status())
+
+    async def api_about_me(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        return JSONResponse(_service().about_me())
+
+    async def api_list_memories(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        params = request.query_params
+        try:
+            data = _service().list_memories(
+                space=params.get("space") or None,
+                category=params.get("category") or None,
+                status=params.get("status") or "active",
+                origin=params.get("origin") or None,
+                query=params.get("query") or None,
+            )
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(data)
+
+    async def api_create_memory(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        body = await request.json()
+        try:
+            outcome = _service().remember(
+                body.get("content", ""),
+                category=body.get("category") or settings["memory"]["default_category"],
+                space=body.get("space") or None,
+                tags=body.get("tags") or [],
+                valid_from=body.get("valid_from") or None,
+                valid_to=body.get("valid_to") or None,
+                source="user_typed",
+                client="web-ui",
+                writer="human",
+            )
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome, status_code=201)
+
+    async def api_get_memory(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        memory_id = int(request.path_params["memory_id"])
+        try:
+            return JSONResponse(_service().get_memory(memory_id))
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=404)
+
+    async def api_revise_memory(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        memory_id = int(request.path_params["memory_id"])
+        body = await request.json()
+        kwargs = {}
+        for key in ("content", "category", "space", "tags", "valid_from", "valid_to", "pinned", "reason"):
+            if key in body:
+                kwargs[key] = body[key]
+        try:
+            outcome = _service().revise(memory_id, client="web-ui", writer="human", **kwargs)
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    async def api_archive_memory(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        memory_id = int(request.path_params["memory_id"])
+        body = await request.json() if await request.body() else {}
+        try:
+            outcome = _service().forget(memory_id, client="web-ui", writer="human", reason=body.get("reason"))
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    async def api_restore_memory(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        memory_id = int(request.path_params["memory_id"])
+        body = await request.json() if await request.body() else {}
+        try:
+            outcome = _service().restore(memory_id, client="web-ui", writer="human", reason=body.get("reason"))
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    async def api_revert_memory(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        memory_id = int(request.path_params["memory_id"])
+        body = await request.json()
+        try:
+            version_position = int(body["version_position"])
+            outcome = _service().revert_to_version(memory_id, version_position, client="web-ui", writer="human")
+        except (KeyError, ValueError, ServiceError) as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    async def api_history(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        return JSONResponse(_service().history())
+
+    async def api_undo(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        position = int(request.path_params["position"])
+        try:
+            outcome = _service().undo(position, client="web-ui", writer="human")
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    routes = [
+        Route("/auth", auth_exchange, methods=["GET"]),
+        Route("/", index_page, methods=["GET"]),
+        Route("/api/status", api_status, methods=["GET"]),
+        Route("/api/about-me", api_about_me, methods=["GET"]),
+        Route("/api/memories", api_list_memories, methods=["GET"]),
+        Route("/api/memories", api_create_memory, methods=["POST"]),
+        Route("/api/memories/{memory_id:int}", api_get_memory, methods=["GET"]),
+        Route("/api/memories/{memory_id:int}", api_revise_memory, methods=["PATCH"]),
+        Route("/api/memories/{memory_id:int}/archive", api_archive_memory, methods=["POST"]),
+        Route("/api/memories/{memory_id:int}/restore", api_restore_memory, methods=["POST"]),
+        Route("/api/memories/{memory_id:int}/revert", api_revert_memory, methods=["POST"]),
+        Route("/api/history", api_history, methods=["GET"]),
+        Route("/api/history/{position:int}/undo", api_undo, methods=["POST"]),
+    ]
+    app = Starlette(routes=routes, lifespan=lifespan)
+    app.add_middleware(LocalSecurityMiddleware)
+    app.state.launch_token = launch_token
+    app.state.launch_url = f"http://{bound_host}:{bound_port}/auth?token={launch_token}"
+    return app

@@ -18,6 +18,14 @@
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |
 | `search.max_output_chars` | `50000` | Claude Code는 텍스트 결과가 5만 자를 넘으면 대화 대신 파일로 뺀다 ([MCP 출력 제한](https://code.claude.com/docs/en/mcp-servers), 2026-11-21 확인) | 다른 클라이언트 제한 확인 시 (V4) |
 | `search.bm25_weights` | `[1.0, 1.5, 0.5]` | FTS5 BM25F 컬럼 가중치(`content`, `tags`, `category`). 명시 태그는 본문보다 높게, 분류는 보조 가중치로 시작 (`docs/design.md` §9) | S2·S7 평가셋 측정으로 조정 |
+| `search.pinned_boost` | `1.5` | 중요(`pinned`) 기억의 검색 점수 승수 (`docs/design.md` §7.2, §9) | S7 측정으로 조정 |
+| `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
+| `web.port` | `8765` | 관리 화면 기본 포트 (충돌 시 CLI `--port` 또는 설정 변경) | — |
+| `web.default_locale` | `ko` | 관리 화면 기본 언어 (`ko`·`en`, 문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |
+| `web.cookie_name` | `gonlith_session` | 일회용 토큰 교환 후 발급하는 `HttpOnly; SameSite=Strict` 세션 쿠키 이름 (`docs/design.md` §12.1) | — |
+| `web.token_bytes` | `24` | 192비트 무작위 일회용 접속 토큰·세션 쿠키 엔트로피 (`secrets.token_urlsafe`) | — |
+| `web.history_limit` | `100` | 기록 화면 기본 표시 건수 상한 | — |
+| `web.list_limit` | `200` | 관리 화면 목록 기본 조회 건수 상한 | — |
 | `limits.max_content_chars` | `50000` | `search.max_output_chars`와 동일 상한. 단일 기억이 출력 예산 전체를 차지하거나 비정상 대용량 주입을 막음 (`docs/design.md` §14.2) | S5 문서 본문과 별도 구분 |
 | `limits.max_writes_per_session` | `100` | 세션당 AI 자동 저장 상한 (`docs/design.md` §14.2). 정상 대화 저장 여유를 두면서 반복 폭주·대량 주입 차단 | 실사용·하네스 관찰 |
 | `limits.max_writes_per_hour` | `300` | 시간당 AI 자동 저장 상한 (`docs/design.md` §14.2). 다중 세션 반복 주입 차단 | 실사용·하네스 관찰 |

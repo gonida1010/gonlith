@@ -314,6 +314,51 @@ def test_checkpoint_detects_truncation_and_consistent_rewrite(home, store, tampe
     assert cli_result.exit_code == 1 and "PROBLEMS FOUND" in cli_result.stdout
 
 
+def test_revise_and_restore_entries_verify_and_detect_content_tamper(home, store):
+    mid = remember(store, "초기 버전 내용")
+    rev_pos = store.append_revise(
+        mid,
+        "수정된 버전 내용",
+        space="default",
+        category="fact",
+        valid_from=None,
+        valid_to=None,
+        tags=["수정"],
+        pinned=True,
+        writer="human",
+        client="web-ui",
+        session="s",
+        reason="edit",
+    )
+    arch_pos = store.append_archive(mid, writer="human", client="web-ui", session="s", reason="trash")
+    with pytest.raises(StoreError):
+        store.append_revise(
+            mid,
+            "보관 중 수정 불가",
+            space="default",
+            category="fact",
+            valid_from=None,
+            valid_to=None,
+            tags=[],
+            pinned=False,
+            writer="human",
+            client="web-ui",
+            session="s",
+            reason=None,
+        )
+    rest_pos = store.append_restore(mid, writer="human", client="web-ui", session="s", reason="restore")
+    state = replay(store)
+    assert state.ok and arch_pos < rest_pos
+    assert state.memories[mid]["status"] == "active" and state.memories[mid]["version"] == 2
+    assert read_content(state, store, mid) == "수정된 버전 내용"
+    assert read_content(state, store, mid, version_position=mid) == "초기 버전 내용"
+    connection = raw_connection(home)
+    connection.execute("UPDATE contents SET content = ? WHERE position = ?", ("변조된 수정본".encode(), rev_pos))
+    connection.close()
+    tampered = replay(store)
+    assert not tampered.ok and tampered.memories[mid]["integrity"] == "broken"
+
+
 def test_archive_with_invalid_fields_is_rejected_before_writing(store):
     memory = remember(store, "형식 검사")
     size = replay(store).size

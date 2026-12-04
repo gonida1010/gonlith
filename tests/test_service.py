@@ -220,3 +220,22 @@ def test_legacy_fts_schema_migrates_automatically(home, settings, service):
         assert ids(reopened.search("마이그레이션", limit=5)) == [memory["id"]]
     finally:
         reopened.close()
+
+
+def test_revise_pin_restore_and_undo_keep_history_and_search_current(service):
+    first = save(service, "원래 커피는 아메리카노", category="preference")
+    other = save(service, "다른 커피는 아메리카노 원두", category="fact")
+    rev = service.revise(first["id"], content="지금 커피는 다크 로스트 아메리카노", pinned=True, reason="edit")
+    assert rev["version"] == 2 and rev["pinned"] is True
+    assert ids(service.search("아메리카노", limit=5))[0] == first["id"]
+    detail = service.get_memory(first["id"])
+    assert len(detail["versions"]) == 2
+    assert any(line.startswith("+지금 커피") for line in detail["versions"][0]["diff"])
+    service.forget(first["id"], client="test")
+    assert first["id"] not in ids(service.search("다크", limit=5))
+    service.restore(first["id"], client="test")
+    assert first["id"] in ids(service.search("다크", limit=5))
+    service.undo(rev["event_position"], client="test")
+    reverted = service.get_memory(first["id"])
+    assert reverted["content"] == "원래 커피는 아메리카노" and reverted["version"] == 3 and reverted["pinned"] is False
+    assert other["id"] in ids(service.search("원두", limit=5))

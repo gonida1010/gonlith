@@ -17,6 +17,16 @@ default_limit = 10
 max_limit = 100
 max_output_chars = 50000
 bm25_weights = [1.0, 1.5, 0.5]
+pinned_boost = 1.5
+
+[web]
+host = "127.0.0.1"
+port = 8765
+default_locale = "ko"
+cookie_name = "gonlith_session"
+token_bytes = 24
+history_limit = 100
+list_limit = 200
 
 [limits]
 max_content_chars = 50000
@@ -38,7 +48,10 @@ instructions = "Gonlith is the user's shared long-term memory across AI tools. W
 remember_description = "Save one short memory (a preference, fact, person, project decision, procedure or event) so any connected AI can use it later. Returns the memory id; an identical memory in the same space is not saved twice."
 search_description = "Search the user's memories in the current space and the personal space. Supports optional as_of date/timestamp filtering. Results show where each memory came from."
 forget_description = "Move a memory to the trash by id (the user can restore it). Use only when the user asks to remove or correct something."
+manage_description = "Open the interactive Gonlith memory manager (search, edit, pin, trash, restore, history, undo, and personal profile). Falls back to a text summary and local UI command when the client does not support MCP Apps."
 profile_description = "Summary of active memories grouped by category for the given space and personal space."
+ui_app_uri = "ui://gonlith/app.html"
+ui_app_title = "Gonlith Memory Manager"
 
 [prompts]
 save_learnings_name = "save-learnings"

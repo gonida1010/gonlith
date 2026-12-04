@@ -1,0 +1,108 @@
+# 로컬 관리 화면 Starlette 앱의 보안(Host·Origin·일회용 토큰 쿠키)과 검색·보기·편집·휴지통·복구·이력·되돌리기·AI가 아는 나 흐름을 확인하는 시험 (docs/design.md §12.1)
+import pytest
+from starlette.testclient import TestClient
+from typer.testing import CliRunner
+
+from gonlith.cli import app as cli_app
+from gonlith.config import load_settings
+from gonlith.service import MemoryService
+from gonlith.web import create_web_app
+
+
+@pytest.fixture
+def web_client(home):
+    settings = load_settings(home)
+    app = create_web_app(home, settings, host="127.0.0.1", port=8765, extra_allowed_hosts=("testserver",))
+    with TestClient(app, base_url="http://127.0.0.1:8765") as client:
+        yield client, app
+
+
+def test_security_rejects_bad_host_origin_and_reused_launch_token(web_client):
+    client, app = web_client
+    assert client.get("/", headers={"host": "evil.example"}).status_code == 403
+    assert client.get("/").status_code == 401
+    assert client.get("/api/status").status_code == 401
+    assert client.get("/auth?token=wrong").status_code == 403
+
+    token = app.state.launch_token
+    auth = client.get(f"/auth?token={token}", follow_redirects=False)
+    assert auth.status_code == 303
+    assert "httponly" in auth.headers["set-cookie"].lower()
+    assert "samesite=strict" in auth.headers["set-cookie"].lower()
+    assert client.get(f"/auth?token={token}", follow_redirects=False).status_code == 403
+
+    csrf = client.post(
+        "/api/memories",
+        json={"content": "cross origin"},
+        headers={"origin": "https://evil.example"},
+    )
+    assert csrf.status_code == 403
+
+
+def test_full_management_ui_workflow_over_http(web_client):
+    client, app = web_client
+    assert client.get(f"/auth?token={app.state.launch_token}").status_code == 200
+    page = client.get("/")
+    assert page.status_code == 200
+    assert "AI가 아는 나" in page.text and "What AI Knows" in page.text
+    assert all(jargon not in page.text for jargon in ("Merkle", "DSSE", "WAL"))
+
+    created = client.post(
+        "/api/memories",
+        json={"content": "사용자는 다크 로스트 커피를 좋아한다", "category": "preference", "tags": ["커피"]},
+    )
+    assert created.status_code == 201
+    mid = created.json()["id"]
+
+    about = client.get("/api/about-me").json()
+    assert about["categories"]["preference"][0]["id"] == mid
+
+    searched = client.get("/api/memories", params={"query": "커피", "category": "preference"}).json()
+    assert [item["id"] for item in searched["items"]] == [mid]
+
+    revised = client.patch(
+        f"/api/memories/{mid}",
+        json={"content": "사용자는 산미 없는 다크 로스트를 좋아한다", "pinned": True, "reason": "clarify"},
+    )
+    assert revised.status_code == 200 and revised.json()["version"] == 2
+    rev_event = revised.json()["event_position"]
+
+    detail = client.get(f"/api/memories/{mid}").json()
+    assert detail["pinned"] is True and len(detail["versions"]) == 2
+    assert detail["versions"][0]["diff"]
+
+    reverted = client.post(f"/api/memories/{mid}/revert", json={"version_position": mid})
+    assert reverted.status_code == 200 and reverted.json()["version"] == 3
+    assert client.get(f"/api/memories/{mid}").json()["content"] == "사용자는 다크 로스트 커피를 좋아한다"
+
+    archived = client.post(f"/api/memories/{mid}/archive", json={"reason": "cleanup"})
+    assert archived.status_code == 200
+    trash = client.get("/api/memories", params={"status": "archived"}).json()
+    assert [item["id"] for item in trash["items"]] == [mid]
+
+    restored = client.post(f"/api/memories/{mid}/restore", json={"reason": "needed"})
+    assert restored.status_code == 200
+    assert client.get("/api/memories", params={"status": "archived"}).json()["items"] == []
+
+    hist = client.get("/api/history").json()
+    assert any(ev["position"] == rev_event and ev["kind"] == "revise" for ev in hist["events"])
+
+    undone = client.post(f"/api/history/{archived.json()['event_position']}/undo")
+    assert undone.status_code == 400
+    undo_restore = client.post(f"/api/history/{restored.json()['event_position']}/undo")
+    assert undo_restore.status_code == 200 and undo_restore.json()["action"] == "archive"
+    assert client.get("/api/status").json()["integrity_ok"] is True
+
+
+def test_cli_search_and_undo_commands(home):
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session="cli-seed")
+    saved = service.remember("CLI 검색과 되돌리기 시험", category="fact", source="conversation", client="test")
+    archived = service.forget(saved["id"], client="test")
+    service.close()
+
+    runner = CliRunner()
+    undone = runner.invoke(cli_app, ["undo", str(archived["event_position"]), "--json"])
+    assert undone.exit_code == 0 and '"action": "restore"' in undone.stdout
+    found = runner.invoke(cli_app, ["search", "되돌리기", "--json"])
+    assert found.exit_code == 0 and "CLI 검색과 되돌리기 시험" in found.stdout

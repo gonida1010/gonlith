@@ -504,8 +504,8 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | :--- | :--- | :--- |
 | S0 | 개발 환경 (완료) | 공급망 검사 통과 |
 | S1 | 기록 계층 (완료) | 변조 검출·동시성·재생 비용 (측정 완료) |
-| S2 | MCP 핵심 + 안정화: `remember`·`search`·`forget`, 자동 init, 한국어 BM25F 어휘 검색, `as_of`, `ToolAnnotations`, MCP 프롬프트, `gonlith://profile/{space}`, 체크포인트 대조, 동시성 원자 검증, 쓰기 상한·세탁 추적 | 로컬 반복 하네스 성공률·토큰 절감률, 동시성/변조 회귀 100%, 검색 기준선 (R@5 0.942 vs 0.575) |
-| S3 | 관리 화면 1차: localhost + MCP Apps(`ui://`) 공용 UI(검색·보기·편집·휴지통·이력·되돌리기·AI가 아는 나, D13) | 관리 작업 단계 수, 미지원 클라이언트 폴백 100% |
+| S2 | MCP 핵심 + 안정화 (완료): `remember`·`search`·`forget`, 자동 init, 한국어 BM25F 어휘 검색, `as_of`, `ToolAnnotations`, MCP 프롬프트, `gonlith://profile/{space}`, 체크포인트 대조, 동시성 원자 검증, 쓰기 상한·세탁 추적 | 로컬 반복 하네스 성공률·토큰 절감률, 동시성/변조 회귀 100%, 검색 기준선 (R@5 0.942 vs 0.575) |
+| S3 | 관리 화면 1차 (완료): localhost + MCP Apps(`ui://`) 공용 UI(검색·보기·편집·휴지통·이력·되돌리기·AI가 아는 나, D13) | 관리 작업 단계 수, 미지원 클라이언트 폴백 100% (`docs/measurements/s3-management-ui.md`) |
 | S3a | Markdown 거울 폴더 (§7.4) | 거울과 저장소 내용 일치율 100%, 변경 후 반영 시간 |
 | S4 | `setup` 마법사·`doctor`·자동 연결 | 설치→첫 검색 단계 수, 수동 편집 0 |
 | S5 | 문서 수집 1차: 끌어다 놓기·`add`·`ingest`(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(`docling`), md/txt/pdf/docx/웹, 조각·검색 | 형식별 수집 성공률, 맥락 머리말 유무 Recall@5 A/B |

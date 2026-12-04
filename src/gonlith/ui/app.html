@@ -1,0 +1,723 @@
+<!-- Gonlith 공용 정적 관리 화면: localhost 웹과 MCP Apps(ui://)에서 동일하게 동작한다 (docs/design.md §12.1) -->
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Gonlith</title>
+<style>
+:root {
+  --bg: #f6f7f9;
+  --surface: #ffffff;
+  --surface-2: #f0f2f6;
+  --border: #dfe3eb;
+  --text: #161b26;
+  --muted: #5c6577;
+  --accent: #2563eb;
+  --accent-soft: #e8f0fe;
+  --ok: #15803d;
+  --ok-soft: #dcfce7;
+  --warn: #b45309;
+  --warn-soft: #fef3c7;
+  --danger: #b91c1c;
+  --danger-soft: #fee2e2;
+  --radius: 10px;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f131a;
+    --surface: #171c26;
+    --surface-2: #1f2633;
+    --border: #2c3545;
+    --text: #edf1f7;
+    --muted: #98a3b8;
+    --accent: #60a5fa;
+    --accent-soft: #1e2d47;
+    --ok: #4ade80;
+    --ok-soft: #143322;
+    --warn: #fbbf24;
+    --warn-soft: #362912;
+    --danger: #f87171;
+    --danger-soft: #3a1a1d;
+  }
+}
+* { box-sizing: border-box; }
+body {
+  margin: 0;
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.5;
+}
+.wrap { max-width: 1040px; margin: 0 auto; padding: 16px; }
+header {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 16px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  margin-bottom: 14px;
+}
+.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
+.pill {
+  font-size: 12px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  color: var(--muted);
+}
+.pill.ok { background: var(--ok-soft); color: var(--ok); }
+.pill.warn { background: var(--warn-soft); color: var(--warn); }
+.pill.accent { background: var(--accent-soft); color: var(--accent); }
+.pill.ext { background: var(--warn-soft); color: var(--warn); }
+.header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+nav {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  margin-bottom: 14px;
+}
+button, select, input, textarea {
+  font: inherit;
+  color: inherit;
+}
+.tab {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 8px 14px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: 14px;
+}
+.tab.active {
+  background: var(--accent);
+  color: #fff;
+  border-color: var(--accent);
+}
+.btn {
+  border: 1px solid var(--border);
+  background: var(--surface);
+  padding: 6px 12px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+}
+.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
+.btn.danger { color: var(--danger); border-color: var(--danger-soft); background: var(--danger-soft); }
+.btn:hover { opacity: 0.9; }
+.filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  background: var(--surface);
+  padding: 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+.filters input[type="search"] {
+  flex: 1 1 220px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.filters select {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.group { margin-bottom: 18px; }
+.group h3 { margin: 0 0 8px 2px; font-size: 14px; color: var(--muted); }
+.grid { display: grid; gap: 10px; }
+.card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
+.content { white-space: pre-wrap; word-break: break-word; font-size: 14px; }
+.actions { display: flex; gap: 6px; flex-wrap: wrap; }
+.empty {
+  text-align: center;
+  color: var(--muted);
+  padding: 36px 16px;
+  background: var(--surface);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius);
+}
+.toast {
+  position: fixed;
+  bottom: 16px;
+  right: 16px;
+  padding: 10px 14px;
+  border-radius: 8px;
+  background: var(--text);
+  color: var(--bg);
+  font-size: 13px;
+  font-weight: 600;
+  display: none;
+  z-index: 40;
+}
+.modal-backdrop {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.45);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  padding: 16px;
+  z-index: 30;
+}
+.modal-backdrop.open { display: flex; }
+.modal {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  width: min(680px, 100%);
+  max-height: 90vh;
+  overflow-y: auto;
+  padding: 18px;
+}
+.modal h2 { margin: 0 0 12px; font-size: 17px; }
+.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
+.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
+.field input, .field select, .field textarea {
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--bg);
+}
+.field textarea { min-height: 92px; resize: vertical; }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
+.versions { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
+.version-item {
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 10px;
+  margin-bottom: 8px;
+  background: var(--bg);
+}
+.diff {
+  margin: 6px 0 0;
+  padding: 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 12px;
+  overflow-x: auto;
+}
+.diff .add { color: var(--ok); }
+.diff .del { color: var(--danger); }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand">
+      <span id="app-title">Gonlith</span>
+      <span id="status-pill" class="pill ok"></span>
+      <span id="counts-pill" class="pill"></span>
+    </div>
+    <div class="header-right">
+      <button class="btn primary" id="btn-new"></button>
+      <button class="btn" id="btn-lang">EN</button>
+    </div>
+  </header>
+
+  <nav>
+    <button class="tab active" data-tab="about" id="tab-about"></button>
+    <button class="tab" data-tab="search" id="tab-search"></button>
+    <button class="tab" data-tab="trash" id="tab-trash"></button>
+    <button class="tab" data-tab="history" id="tab-history"></button>
+  </nav>
+
+  <section id="search-bar" class="filters" style="display:none">
+    <input type="search" id="q" />
+    <select id="f-space"></select>
+    <select id="f-category"></select>
+    <select id="f-origin"></select>
+    <button class="btn primary" id="btn-search"></button>
+  </section>
+
+  <main id="view"></main>
+</div>
+
+<div class="modal-backdrop" id="modal-backdrop">
+  <div class="modal" id="modal-body"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+const I18N = __GONLITH_I18N__;
+const DEFAULT_LOCALE = __GONLITH_LOCALE__;
+const state = {
+  locale: DEFAULT_LOCALE in I18N ? DEFAULT_LOCALE : "ko",
+  tab: "about",
+  spaces: [],
+  categories: [],
+  status: null,
+};
+
+function t(key, vars = {}) {
+  const dict = I18N[state.locale] || I18N.ko;
+  let value = dict[key] || key;
+  for (const [k, v] of Object.entries(vars)) {
+    value = value.replace(`{${k}}`, String(v));
+  }
+  return value;
+}
+
+function catLabel(cat) {
+  const dict = I18N[state.locale] || I18N.ko;
+  return (dict.categories && dict.categories[cat]) || cat;
+}
+
+function esc(value) {
+  return String(value == null ? "" : value)
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function showToast(msg) {
+  const el = document.getElementById("toast");
+  el.textContent = msg;
+  el.style.display = "block";
+  clearTimeout(showToast._timer);
+  showToast._timer = setTimeout(() => { el.style.display = "none"; }, 2200);
+}
+
+const isAppsHost = window.parent !== window && !window.location.origin.startsWith("http://127.0.0.1") && !window.location.origin.startsWith("http://localhost");
+let rpcId = 1;
+const pendingRpc = new Map();
+
+if (isAppsHost) {
+  window.addEventListener("message", (event) => {
+    const msg = event.data;
+    if (!msg || typeof msg !== "object") return;
+    if (msg.id && pendingRpc.has(msg.id)) {
+      const { resolve, reject } = pendingRpc.get(msg.id);
+      pendingRpc.delete(msg.id);
+      if (msg.error) reject(new Error(msg.error.message || "RPC error"));
+      else resolve(msg.result);
+    }
+  });
+}
+
+function rpcCall(method, params) {
+  return new Promise((resolve, reject) => {
+    const id = rpcId++;
+    pendingRpc.set(id, { resolve, reject });
+    window.parent.postMessage({ jsonrpc: "2.0", id, method, params }, "*");
+  });
+}
+
+async function api(action, payload = {}) {
+  if (isAppsHost) {
+    const result = await rpcCall("tools/call", { name: `ui_${action}`, arguments: payload });
+    if (result && result.isError) {
+      const text = (result.content || []).map((c) => c.text || "").join("\n");
+      throw new Error(text || "Tool error");
+    }
+    if (result && result.structuredContent) return result.structuredContent;
+    const text = (result && result.content && result.content[0] && result.content[0].text) || "{}";
+    return JSON.parse(text);
+  }
+  const map = {
+    about_me: ["GET", "/api/about-me"],
+    list: ["GET", "/api/memories"],
+    get: ["GET", `/api/memories/${payload.id}`],
+    create: ["POST", "/api/memories"],
+    revise: ["PATCH", `/api/memories/${payload.id}`],
+    archive: ["POST", `/api/memories/${payload.id}/archive`],
+    restore: ["POST", `/api/memories/${payload.id}/restore`],
+    revert: ["POST", `/api/memories/${payload.id}/revert`],
+    history: ["GET", "/api/history"],
+    undo: ["POST", `/api/history/${payload.position}/undo`],
+  };
+  let [method, url] = map[action];
+  const options = { method, credentials: "same-origin", headers: {} };
+  if (method === "GET") {
+    const params = new URLSearchParams();
+    for (const [k, v] of Object.entries(payload)) {
+      if (v !== undefined && v !== null && v !== "" && k !== "id" && k !== "position") {
+        params.set(k, String(v));
+      }
+    }
+    const qs = params.toString();
+    if (qs) url += `?${qs}`;
+  } else {
+    options.headers["Content-Type"] = "application/json";
+    options.body = JSON.stringify(payload);
+  }
+  const res = await fetch(url, options);
+  const data = await res.json();
+  if (!res.ok) throw new Error(data.error || `HTTP ${res.status}`);
+  return data;
+}
+
+function updateHeader(status) {
+  if (!status) return;
+  state.status = status;
+  const pill = document.getElementById("status-pill");
+  pill.textContent = status.integrity_ok ? t("status_ok") : t("status_warn");
+  pill.className = `pill ${status.integrity_ok ? "ok" : "warn"}`;
+  document.getElementById("counts-pill").textContent =
+    `${t("active_count", { count: status.active })} · ${t("trash_count", { count: status.archived })}`;
+}
+
+function applyLocale() {
+  document.documentElement.lang = state.locale;
+  document.getElementById("app-title").textContent = t("app_title");
+  document.getElementById("btn-new").textContent = t("new_memory");
+  document.getElementById("btn-lang").textContent = state.locale === "ko" ? "EN" : "한국어";
+  document.getElementById("tab-about").textContent = t("tab_about");
+  document.getElementById("tab-search").textContent = t("tab_search");
+  document.getElementById("tab-trash").textContent = t("tab_trash");
+  document.getElementById("tab-history").textContent = t("tab_history");
+  document.getElementById("q").placeholder = t("search_placeholder");
+  document.getElementById("btn-search").textContent = t("search_button");
+  if (state.status) updateHeader(state.status);
+  renderFilters();
+}
+
+function renderFilters() {
+  const spaceSel = document.getElementById("f-space");
+  const curSpace = spaceSel.value;
+  spaceSel.innerHTML = `<option value="">${esc(t("all_spaces"))}</option>` +
+    state.spaces.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
+  spaceSel.value = curSpace;
+
+  const catSel = document.getElementById("f-category");
+  const curCat = catSel.value;
+  catSel.innerHTML = `<option value="">${esc(t("all_categories"))}</option>` +
+    state.categories.map((c) => `<option value="${esc(c)}">${esc(catLabel(c))}</option>`).join("");
+  catSel.value = curCat;
+
+  const orgSel = document.getElementById("f-origin");
+  const curOrg = orgSel.value;
+  orgSel.innerHTML = `<option value="">${esc(t("all_origins"))}</option>` +
+    `<option value="own">${esc(t("origin_own"))}</option>` +
+    `<option value="external">${esc(t("origin_external"))}</option>`;
+  orgSel.value = curOrg;
+}
+
+function renderCard(item, isTrash = false) {
+  const badges = [
+    `<span class="pill">#${item.id}</span>`,
+    `<span class="pill">${esc(catLabel(item.category))}</span>`,
+    `<span class="pill">${esc(item.space)}</span>`,
+  ];
+  if (item.pinned) badges.push(`<span class="pill accent">${esc(t("pinned_badge"))}</span>`);
+  if (item.origin === "external") badges.push(`<span class="pill ext">${esc(t("external_badge"))}</span>`);
+  const tags = (item.tags || []).map((tag) => `<span class="pill">#${esc(tag)}</span>`).join("");
+  const who = [item.client || item.writer, (item.updated_at || item.recorded_at || "").slice(0, 10)].filter(Boolean).join(" · ");
+  const actions = isTrash
+    ? `<button class="btn primary" data-act="restore" data-id="${item.id}">${esc(t("restore"))}</button>`
+    : `<button class="btn" data-act="pin" data-id="${item.id}" data-pinned="${item.pinned ? "1" : "0"}">${esc(item.pinned ? t("unpin") : t("pin"))}</button>
+       <button class="btn" data-act="edit" data-id="${item.id}">${esc(t("edit"))}</button>
+       <button class="btn danger" data-act="trash" data-id="${item.id}">${esc(t("trash"))}</button>`;
+  return `
+    <article class="card">
+      <div class="card-top">
+        <div class="meta">${badges.join("")}${tags}</div>
+        <div class="meta">${esc(who)}</div>
+      </div>
+      <div class="content">${esc(item.content)}</div>
+      <div class="actions">${actions}</div>
+    </article>`;
+}
+
+async function renderView() {
+  const view = document.getElementById("view");
+  const searchBar = document.getElementById("search-bar");
+  searchBar.style.display = state.tab === "search" ? "flex" : "none";
+  try {
+    if (state.tab === "about") {
+      const data = await api("about_me");
+      updateHeader(data.status);
+      const cats = Object.keys(data.categories || {});
+      if (!cats.length) {
+        view.innerHTML = `<div class="empty">${esc(t("empty_about"))}</div>`;
+        return;
+      }
+      view.innerHTML = cats.map((cat) => `
+        <section class="group">
+          <h3>${esc(catLabel(cat))} (${data.categories[cat].length})</h3>
+          <div class="grid">${data.categories[cat].map((item) => renderCard(item, false)).join("")}</div>
+        </section>`).join("");
+    } else if (state.tab === "search") {
+      const data = await api("list", {
+        status: "active",
+        query: document.getElementById("q").value,
+        space: document.getElementById("f-space").value,
+        category: document.getElementById("f-category").value,
+        origin: document.getElementById("f-origin").value,
+      });
+      state.spaces = data.spaces || [];
+      state.categories = data.categories || [];
+      renderFilters();
+      updateHeader(data.status);
+      if (!data.items.length) {
+        view.innerHTML = `<div class="empty">${esc(t("empty_search"))}</div>`;
+        return;
+      }
+      view.innerHTML = `<div class="grid">${data.items.map((item) => renderCard(item, false)).join("")}</div>`;
+    } else if (state.tab === "trash") {
+      const data = await api("list", { status: "archived" });
+      updateHeader(data.status);
+      if (!data.items.length) {
+        view.innerHTML = `<div class="empty">${esc(t("empty_trash"))}</div>`;
+        return;
+      }
+      view.innerHTML = `<div class="grid">${data.items.map((item) => renderCard(item, true)).join("")}</div>`;
+    } else if (state.tab === "history") {
+      const data = await api("history");
+      updateHeader(data.status);
+      if (!data.events.length) {
+        view.innerHTML = `<div class="empty">${esc(t("empty_history"))}</div>`;
+        return;
+      }
+      view.innerHTML = `<div class="grid">` + data.events.map((ev) => `
+        <article class="card">
+          <div class="card-top">
+            <div class="meta">
+              <span class="pill">#${ev.position}</span>
+              <span class="pill accent">${esc(t("event_" + ev.kind))}</span>
+              <span class="pill">${esc(ev.space)}</span>
+              ${ev.reason ? `<span class="pill">${esc(ev.reason)}</span>` : ""}
+            </div>
+            <div class="meta">${esc(ev.client || ev.writer)} · ${esc((ev.recorded_at || "").slice(0, 19).replace("T", " "))}</div>
+          </div>
+          <div class="content">${esc(ev.preview || `#${ev.target}`)}</div>
+          <div class="actions">
+            <button class="btn" data-act="undo" data-position="${ev.position}">${esc(t("undo"))}</button>
+          </div>
+        </article>`).join("") + `</div>`;
+    }
+  } catch (err) {
+    view.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+  }
+}
+
+function closeModal() {
+  document.getElementById("modal-backdrop").classList.remove("open");
+}
+
+function openCreateModal() {
+  const modal = document.getElementById("modal-body");
+  const cats = state.categories.length ? state.categories : ["fact", "preference", "person", "project", "procedure", "event", "note"];
+  modal.innerHTML = `
+    <h2>${esc(t("create_title"))}</h2>
+    <div class="field"><label>${esc(t("field_content"))}</label><textarea id="m-content"></textarea></div>
+    <div class="row">
+      <div class="field"><label>${esc(t("field_space"))}</label><input id="m-space" value="personal" /></div>
+      <div class="field"><label>${esc(t("field_category"))}</label><select id="m-category">${cats.map((c) => `<option value="${esc(c)}">${esc(catLabel(c))}</option>`).join("")}</select></div>
+    </div>
+    <div class="field"><label>${esc(t("field_tags"))}</label><input id="m-tags" /></div>
+    <div class="row">
+      <div class="field"><label>${esc(t("field_valid_from"))}</label><input id="m-vfrom" placeholder="2026-01-01" /></div>
+      <div class="field"><label>${esc(t("field_valid_to"))}</label><input id="m-vto" placeholder="" /></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="m-save">${esc(t("save"))}</button>
+      <button class="btn" id="m-cancel">${esc(t("cancel"))}</button>
+    </div>`;
+  document.getElementById("modal-backdrop").classList.add("open");
+  document.getElementById("m-cancel").onclick = closeModal;
+  document.getElementById("m-save").onclick = async () => {
+    try {
+      const tags = document.getElementById("m-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
+      await api("create", {
+        content: document.getElementById("m-content").value,
+        space: document.getElementById("m-space").value.trim() || "personal",
+        category: document.getElementById("m-category").value,
+        tags,
+        valid_from: document.getElementById("m-vfrom").value.trim() || null,
+        valid_to: document.getElementById("m-vto").value.trim() || null,
+      });
+      closeModal();
+      showToast(t("saved_ok"));
+      await renderView();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+}
+
+async function openDetailModal(id) {
+  const item = await api("get", { id });
+  const cats = state.categories.length ? state.categories : ["fact", "preference", "person", "project", "procedure", "event", "note"];
+  const versionsHtml = (item.versions || []).map((v, idx) => {
+    const diffHtml = (v.diff || []).length
+      ? `<pre class="diff">${v.diff.map((line) => {
+          const cls = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "";
+          return `<div class="${cls}">${esc(line)}</div>`;
+        }).join("")}</pre>`
+      : "";
+    const revertBtn = idx > 0
+      ? `<button class="btn" data-revert="${v.position}">${esc(t("revert_version"))}</button>`
+      : `<span class="pill ok">${esc(t("current_badge"))}</span>`;
+    return `
+      <div class="version-item">
+        <div class="card-top">
+          <div class="meta">
+            <span class="pill">${esc(t("version_label", { version: v.version }))}</span>
+            <span>${esc(v.client || v.writer)} · ${esc((v.recorded_at || "").slice(0, 19).replace("T", " "))}</span>
+            ${v.reason ? `<span class="pill">${esc(v.reason)}</span>` : ""}
+          </div>
+          ${revertBtn}
+        </div>
+        <div class="content" style="margin-top:6px">${esc(v.content)}</div>
+        ${diffHtml}
+      </div>`;
+  }).join("");
+
+  const modal = document.getElementById("modal-body");
+  modal.innerHTML = `
+    <h2>${esc(t("detail_title"))} #${item.id}</h2>
+    <div class="field"><label>${esc(t("field_content"))}</label><textarea id="e-content">${esc(item.content)}</textarea></div>
+    <div class="row">
+      <div class="field"><label>${esc(t("field_space"))}</label><input id="e-space" value="${esc(item.space)}" /></div>
+      <div class="field"><label>${esc(t("field_category"))}</label><select id="e-category">${cats.map((c) => `<option value="${esc(c)}" ${c === item.category ? "selected" : ""}>${esc(catLabel(c))}</option>`).join("")}</select></div>
+    </div>
+    <div class="field"><label>${esc(t("field_tags"))}</label><input id="e-tags" value="${esc((item.tags || []).join(", "))}" /></div>
+    <div class="row">
+      <div class="field"><label>${esc(t("field_valid_from"))}</label><input id="e-vfrom" value="${esc(item.valid_from || "")}" /></div>
+      <div class="field"><label>${esc(t("field_valid_to"))}</label><input id="e-vto" value="${esc(item.valid_to || "")}" /></div>
+    </div>
+    <div class="row">
+      <div class="field"><label><input type="checkbox" id="e-pinned" ${item.pinned ? "checked" : ""} /> ${esc(t("field_pinned"))}</label></div>
+      <div class="field"><label>${esc(t("field_reason"))}</label><input id="e-reason" /></div>
+    </div>
+    <div class="actions">
+      <button class="btn primary" id="e-save">${esc(t("save"))}</button>
+      <button class="btn" id="e-cancel">${esc(t("cancel"))}</button>
+    </div>
+    <div class="versions">
+      <h3>${esc(t("version_history"))} (${(item.versions || []).length})</h3>
+      ${versionsHtml}
+    </div>`;
+  document.getElementById("modal-backdrop").classList.add("open");
+  document.getElementById("e-cancel").onclick = closeModal;
+  document.getElementById("e-save").onclick = async () => {
+    try {
+      const tags = document.getElementById("e-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
+      await api("revise", {
+        id: item.id,
+        content: document.getElementById("e-content").value,
+        space: document.getElementById("e-space").value.trim(),
+        category: document.getElementById("e-category").value,
+        tags,
+        valid_from: document.getElementById("e-vfrom").value.trim() || null,
+        valid_to: document.getElementById("e-vto").value.trim() || null,
+        pinned: document.getElementById("e-pinned").checked,
+        reason: document.getElementById("e-reason").value.trim() || "edit",
+      });
+      closeModal();
+      showToast(t("saved_ok"));
+      await renderView();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+  modal.querySelectorAll("[data-revert]").forEach((btn) => {
+    btn.onclick = async () => {
+      try {
+        await api("revert", { id: item.id, version_position: Number(btn.dataset.revert) });
+        closeModal();
+        showToast(t("undone_ok"));
+        await renderView();
+      } catch (err) {
+        showToast(err.message);
+      }
+    };
+  });
+}
+
+document.querySelectorAll(".tab").forEach((btn) => {
+  btn.onclick = () => {
+    state.tab = btn.dataset.tab;
+    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
+    renderView();
+  };
+});
+
+document.getElementById("btn-new").onclick = openCreateModal;
+document.getElementById("btn-lang").onclick = () => {
+  state.locale = state.locale === "ko" ? "en" : "ko";
+  applyLocale();
+  renderView();
+};
+document.getElementById("btn-search").onclick = renderView;
+document.getElementById("q").onkeydown = (e) => { if (e.key === "Enter") renderView(); };
+document.getElementById("f-space").onchange = renderView;
+document.getElementById("f-category").onchange = renderView;
+document.getElementById("f-origin").onchange = renderView;
+document.getElementById("modal-backdrop").onclick = (e) => {
+  if (e.target.id === "modal-backdrop") closeModal();
+};
+
+document.getElementById("view").onclick = async (e) => {
+  const btn = e.target.closest("button[data-act]");
+  if (!btn) return;
+  const act = btn.dataset.act;
+  const id = Number(btn.dataset.id);
+  try {
+    if (act === "edit") {
+      await openDetailModal(id);
+    } else if (act === "pin") {
+      await api("revise", { id, pinned: btn.dataset.pinned !== "1", reason: "pin" });
+      showToast(t("saved_ok"));
+      await renderView();
+    } else if (act === "trash") {
+      await api("archive", { id, reason: "ui" });
+      showToast(t("trashed_ok"));
+      await renderView();
+    } else if (act === "restore") {
+      await api("restore", { id, reason: "ui" });
+      showToast(t("restored_ok"));
+      await renderView();
+    } else if (act === "undo") {
+      await api("undo", { position: Number(btn.dataset.position) });
+      showToast(t("undone_ok"));
+      await renderView();
+    }
+  } catch (err) {
+    showToast(err.message);
+  }
+};
+
+(async () => {
+  applyLocale();
+  if (isAppsHost) {
+    try {
+      await rpcCall("ui/initialize", { appInfo: { name: "gonlith", version: "0.0.1" }, appCapabilities: {} });
+    } catch (_) {}
+  }
+  await renderView();
+})();
+</script>
+</body>
+</html>

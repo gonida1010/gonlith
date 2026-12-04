@@ -1,7 +1,7 @@
 # Gonlith 데이터 형식 규격
 
 > 설계 정본: [`docs/design.md`](design.md) §6·§7. 이 문서는 다른 구현이 Gonlith 로그를 바이트 단위로 같게 읽고 검증할 수 있게 하는 규격이다.
-> **상태:** 2차 (S2 범위). `genesis`·`memory`·`archive` 항목, 엄격 판독, 체크포인트를 정의한다. `note`·`document`·`revise`·복구·`delete`·합치기 항목은 각 단계에서 추가한다. **공개 전까지 형식 판 1은 확정되지 않으며, 그 전에 만든 로그는 버린다** (`docs/design.md` §13.3, §16).
+> **상태:** 3차 (S3 범위). `genesis`·`memory`·`archive`·`revise`·`restore` 항목, 엄격 판독, 체크포인트를 정의한다. `note`·`document`·`delete`·합치기 항목은 각 단계에서 추가한다. **공개 전까지 형식 판 1은 확정되지 않으며, 그 전에 만든 로그는 버린다** (`docs/design.md` §13.3, §16).
 > 규범 용어 MUST/SHOULD는 RFC 2119·8174 뜻으로 쓴다.
 
 ## 1. 로그
@@ -106,6 +106,42 @@
 | `reason` | 문자열 또는 `null` | |
 
 * 재생할 때 `target`이 활성 상태의 `memory`가 아니면 구조 오류다. 예: 이미 휴지통에 있는 기억을 또 보내는 경우.
+
+### 3.4 `revise` (편집·고정·버전 되돌리기)
+
+| 필드 | 형식 | 뜻 |
+| :--- | :--- | :--- |
+| `kind` | `"revise"` | |
+| `target` | 정수 | 수정할 `memory` 위치. 이 항목보다 앞이어야 함 |
+| `space` | 비어 있지 않은 문자열 | 수정 후 공간 |
+| `category` | 비어 있지 않은 문자열 | 수정 후 분류 |
+| `content_hash` | `hex32` | `SHA-256(salt ‖ 수정 후 내용 UTF-8 바이트)`. 내용·솔트는 `contents` 표의 **이 `revise` 항목 위치**에 저장 |
+| `valid_from` | `instant` 또는 `null` | 수정 후 유효 시작 |
+| `valid_to` | `instant` 또는 `null` | 수정 후 유효 끝 (`memory`와 동일한 비교 규칙) |
+| `tags` | 문자열 배열 | 비어 있지 않은 문자열, 정렬·중복 없음 |
+| `pinned` | 불리언 | 중요 표시 여부 (`memory` 생성 시 기본값 `false`) |
+| `recorded_at` | `timestamp` | 참고값 |
+| `writer` | `"agent"` 또는 `"human"` | |
+| `client` | 문자열 또는 `null` | 클라이언트가 밝힌 이름 |
+| `session` | 비어 있지 않은 문자열 | |
+| `reason` | 문자열 또는 `null` | 예: `"edit"`, `"pin"`, `"undo:#5"` |
+
+* 재생할 때 `target`이 활성 상태의 `memory`가 아니면 구조 오류다.
+* 이전 버전의 내용과 속성은 버리지 않고 이력에 남는다. 되돌리기도 이전 버전 값으로 새 `revise` 항목을 추가하는 방식으로 기록한다.
+
+### 3.5 `restore` (휴지통 복구)
+
+| 필드 | 형식 | 뜻 |
+| :--- | :--- | :--- |
+| `kind` | `"restore"` | |
+| `target` | 정수 | 복구할 `memory` 위치. 이 항목보다 앞이어야 함 |
+| `recorded_at` | `timestamp` | 참고값 |
+| `writer` | `"agent"` 또는 `"human"` | |
+| `client` | 문자열 또는 `null` | 클라이언트가 밝힌 이름 |
+| `session` | 비어 있지 않은 문자열 | |
+| `reason` | 문자열 또는 `null` | |
+
+* 재생할 때 `target`이 휴지통(`archived`) 상태의 `memory`가 아니면 구조 오류다.
 
 ## 4. 내용
 

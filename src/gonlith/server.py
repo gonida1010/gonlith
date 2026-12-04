@@ -4,11 +4,13 @@ import secrets
 from importlib.metadata import version
 from typing import Literal
 
+from mcp.server.apps import Apps, client_supports_apps
 from mcp.server.mcpserver import Context, MCPServer
 from mcp.types import CallToolResult, TextContent, ToolAnnotations
 
 from gonlith.entries import SOURCES
 from gonlith.service import ServiceError
+from gonlith.web import render_ui_html
 
 
 def _client_name(ctx):
@@ -49,7 +51,22 @@ def _render_memory(memory, text_settings, nonce):
 
 
 def _public_fields(memory):
-    keys = ("id", "content", "category", "space", "tags", "origin", "source", "client", "recorded_at", "valid_from", "valid_to", "score")
+    keys = (
+        "id",
+        "content",
+        "category",
+        "space",
+        "tags",
+        "origin",
+        "source",
+        "client",
+        "recorded_at",
+        "valid_from",
+        "valid_to",
+        "pinned",
+        "version",
+        "score",
+    )
     return {key: memory[key] for key in keys}
 
 
@@ -95,8 +112,226 @@ def build_server(service, settings):
     server_settings, text_settings = settings["server"], settings["text"]
     search_settings, memory_settings = settings["search"], settings["memory"]
     prompt_settings, profile_settings = settings["prompts"], settings["profile"]
+    app_uri = server_settings["ui_app_uri"]
+    apps = Apps()
+    apps.add_html_resource(
+        app_uri,
+        render_ui_html(settings),
+        name="gonlith-manager",
+        title=server_settings["ui_app_title"],
+        description=server_settings["manage_description"],
+        prefers_border=True,
+    )
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["model", "app"],
+        name="manage",
+        description=server_settings["manage_description"],
+        annotations=ToolAnnotations(
+            title=server_settings["ui_app_title"],
+            read_only_hint=True,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=False,
+        ),
+    )
+    async def manage(ctx: Context, space: str | None = None) -> CallToolResult:
+        summary = service.status()
+        supports_ui = client_supports_apps(ctx)
+        payload = {"status": summary, "space": space or service.default_space, "apps_ui": supports_ui}
+        if supports_ui:
+            text = f"Opened Gonlith Manager ({summary['active']} active, {summary['archived']} in trash)."
+        else:
+            host, port = settings["web"]["host"], settings["web"]["port"]
+            text = (
+                f"Gonlith status: {summary['active']} active, {summary['archived']} in trash, "
+                f"spaces={summary['spaces']}, integrity_ok={summary['integrity_ok']}.\n"
+                f"Run `gonlith` to open the local management UI at http://{host}:{port}/."
+            )
+        return _result(text, payload)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_about_me",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_about_me() -> CallToolResult:
+        data = service.about_me()
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_list",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_list(
+        space: str | None = None,
+        category: str | None = None,
+        status: str = "active",
+        origin: str | None = None,
+        query: str | None = None,
+    ) -> CallToolResult:
+        try:
+            data = service.list_memories(space=space, category=category, status=status, origin=origin, query=query)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_get",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_get(id: int) -> CallToolResult:
+        try:
+            data = service.get_memory(id)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_create",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_create(
+        content: str,
+        ctx: Context,
+        category: str | None = None,
+        space: str | None = None,
+        tags: list[str] | None = None,
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+    ) -> CallToolResult:
+        try:
+            data = service.remember(
+                content,
+                category=category or memory_settings["default_category"],
+                space=space,
+                tags=tags or [],
+                valid_from=valid_from,
+                valid_to=valid_to,
+                source="user_typed",
+                client=_client_name(ctx) or "mcp-app",
+                writer="human",
+            )
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_revise",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_revise(
+        id: int,
+        ctx: Context,
+        content: str | None = None,
+        category: str | None = None,
+        space: str | None = None,
+        tags: list[str] | None = None,
+        valid_from: str | None = None,
+        valid_to: str | None = None,
+        pinned: bool | None = None,
+        reason: str | None = None,
+    ) -> CallToolResult:
+        kwargs = {}
+        if content is not None:
+            kwargs["content"] = content
+        if category is not None:
+            kwargs["category"] = category
+        if space is not None:
+            kwargs["space"] = space
+        if tags is not None:
+            kwargs["tags"] = tags
+        if valid_from is not None:
+            kwargs["valid_from"] = valid_from
+        if valid_to is not None:
+            kwargs["valid_to"] = valid_to
+        if pinned is not None:
+            kwargs["pinned"] = pinned
+        if reason is not None:
+            kwargs["reason"] = reason
+        try:
+            data = service.revise(id, client=_client_name(ctx) or "mcp-app", writer="human", **kwargs)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_archive",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_archive(id: int, ctx: Context, reason: str | None = None) -> CallToolResult:
+        try:
+            data = service.forget(id, client=_client_name(ctx) or "mcp-app", writer="human", reason=reason)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_restore",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_restore(id: int, ctx: Context, reason: str | None = None) -> CallToolResult:
+        try:
+            data = service.restore(id, client=_client_name(ctx) or "mcp-app", writer="human", reason=reason)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_revert",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_revert(id: int, version_position: int, ctx: Context) -> CallToolResult:
+        try:
+            data = service.revert_to_version(id, version_position, client=_client_name(ctx) or "mcp-app", writer="human")
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_history",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_history() -> CallToolResult:
+        data = service.history()
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_undo",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_undo(position: int, ctx: Context) -> CallToolResult:
+        try:
+            data = service.undo(position, client=_client_name(ctx) or "mcp-app", writer="human")
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
     server = MCPServer(
-        name=server_settings["name"], version=version("gonlith"), instructions=server_settings["instructions"]
+        name=server_settings["name"],
+        version=version("gonlith"),
+        instructions=server_settings["instructions"],
+        extensions=[apps],
     )
 
     Category = Literal[tuple(memory_settings["categories"])]

@@ -14,6 +14,7 @@ CREATE TRIGGER IF NOT EXISTS log_no_delete BEFORE DELETE ON log BEGIN SELECT RAI
 
 
 ARCHIVE_KIND_MARKER = b'"kind":"archive"'
+RESTORE_KIND_MARKER = b'"kind":"restore"'
 
 
 class StoreError(RuntimeError):
@@ -24,20 +25,26 @@ def _has_table(cursor, name):
     return cursor.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
 
 
-def _is_archived(cursor, target):
+def _current_status(cursor, target):
     target_marker = f'"target":{target},'.encode("ascii")
     rows = cursor.execute(
-        "SELECT entry FROM log WHERE position > ? AND instr(entry, ?) > 0 AND instr(entry, ?) > 0",
-        (target, ARCHIVE_KIND_MARKER, target_marker),
+        "SELECT entry FROM log WHERE position > ? AND instr(entry, ?) > 0 "
+        "AND (instr(entry, ?) > 0 OR instr(entry, ?) > 0) ORDER BY position",
+        (target, target_marker, ARCHIVE_KIND_MARKER, RESTORE_KIND_MARKER),
     )
+    status = "active"
     for (entry,) in rows:
         try:
             body = entries.unwrap(entry)
         except entries.EntryError:
             continue
-        if body.get("kind") == "archive" and body.get("target") == target:
-            return True
-    return False
+        if body.get("target") != target:
+            continue
+        if body.get("kind") == "archive":
+            status = "archived"
+        elif body.get("kind") == "restore":
+            status = "active"
+    return status
 
 
 def sync_folder_warning(home, markers):
@@ -144,7 +151,7 @@ class Store:
                     (space, check_dedup_hash),
                 ).fetchall()
                 for (candidate,) in rows:
-                    if not _is_archived(cursor, candidate):
+                    if _current_status(cursor, candidate) == "active":
                         return candidate, True
             entries.validate(body, position)
             for target in body["derived_from"]:
@@ -181,11 +188,95 @@ class Store:
             row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
             if row is None or entries.unwrap(row[0]).get("kind") != "memory":
                 raise StoreError(f"{target} is not a memory")
-            if _is_archived(cursor, target):
+            if _current_status(cursor, target) != "active":
                 raise StoreError(f"{target} is already archived")
             cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
             if _has_table(cursor, "dedup"):
                 cursor.execute("DELETE FROM dedup WHERE position = ?", (target,))
+            return position
+
+        return self._transaction(work)
+
+    def append_revise(
+        self,
+        target,
+        content,
+        *,
+        space,
+        category,
+        valid_from,
+        valid_to,
+        tags,
+        pinned,
+        writer,
+        client,
+        session,
+        reason,
+        dedup_norm_hash=None,
+    ):
+        if not isinstance(content, str) or content == "":
+            raise StoreError("content must be a non-empty string")
+        try:
+            content_bytes = content.encode("utf-8")
+        except UnicodeEncodeError as error:
+            raise StoreError(f"content is not valid Unicode: {error}") from error
+        salt = os.urandom(entries.SALT_BYTES)
+        body = entries.revise_body(
+            target=target,
+            space=space,
+            category=category,
+            digest=entries.content_hash(salt, content_bytes),
+            valid_from=valid_from,
+            valid_to=valid_to,
+            tags=tags,
+            pinned=pinned,
+            recorded_at=entries.now_timestamp(),
+            writer=writer,
+            client=client,
+            session=session,
+            reason=reason,
+        )
+
+        def work(cursor):
+            position = cursor.execute("SELECT COALESCE(MAX(position) + 1, 0) FROM log").fetchone()[0]
+            entries.validate(body, position)
+            row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
+            if row is None or entries.unwrap(row[0]).get("kind") != "memory":
+                raise StoreError(f"{target} is not a memory")
+            if _current_status(cursor, target) != "active":
+                raise StoreError(f"{target} is not an active memory")
+            cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
+            cursor.execute(
+                "INSERT INTO contents(position, salt, content) VALUES (?, ?, ?)", (position, salt, content_bytes)
+            )
+            if dedup_norm_hash is not None and _has_table(cursor, "dedup"):
+                cursor.execute(
+                    "INSERT OR REPLACE INTO dedup(space, norm_hash, position) VALUES (?, ?, ?)",
+                    (space, dedup_norm_hash, target),
+                )
+            return position
+
+        return self._transaction(work)
+
+    def append_restore(self, target, *, writer, client, session, reason):
+        body = entries.restore_body(
+            target=target,
+            recorded_at=entries.now_timestamp(),
+            writer=writer,
+            client=client,
+            session=session,
+            reason=reason,
+        )
+
+        def work(cursor):
+            position = cursor.execute("SELECT COALESCE(MAX(position) + 1, 0) FROM log").fetchone()[0]
+            entries.validate(body, position)
+            row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
+            if row is None or entries.unwrap(row[0]).get("kind") != "memory":
+                raise StoreError(f"{target} is not a memory")
+            if _current_status(cursor, target) != "archived":
+                raise StoreError(f"{target} is not archived")
+            cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
             return position
 
         return self._transaction(work)
