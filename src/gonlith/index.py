@@ -4,20 +4,40 @@ import re
 
 from gonlith.tokens import normalize, tokenizer
 
-SCHEMA_VERSION = "2"
+SCHEMA_VERSION = "3"
 BASE_SCHEMA = """
 CREATE TABLE IF NOT EXISTS dedup (space TEXT NOT NULL, norm_hash TEXT NOT NULL, position INTEGER PRIMARY KEY);
 CREATE INDEX IF NOT EXISTS dedup_lookup ON dedup (space, norm_hash);
 CREATE TABLE IF NOT EXISTS index_meta (key TEXT PRIMARY KEY, value TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS doc_chunks (
+    chunk_id INTEGER PRIMARY KEY AUTOINCREMENT,
+    doc_position INTEGER NOT NULL,
+    chunk_index INTEGER NOT NULL,
+    space TEXT NOT NULL,
+    heading_path TEXT NOT NULL,
+    text TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS doc_chunks_pos ON doc_chunks (doc_position);
 """
-FTS_SCHEMA = """
+SEARCH_FTS_DDL = """
 CREATE VIRTUAL TABLE IF NOT EXISTS search_fts USING fts5(
     content_tokens,
     tags_tokens,
     category_tokens,
     space UNINDEXED,
     tokenize = 'unicode61 remove_diacritics 0'
-);
+)
+"""
+CHUNK_FTS_DDL = """
+CREATE VIRTUAL TABLE IF NOT EXISTS chunk_fts USING fts5(
+    content_tokens,
+    heading_tokens,
+    tags_tokens,
+    space UNINDEXED,
+    doc_position UNINDEXED,
+    chunk_index UNINDEXED,
+    tokenize = 'unicode61 remove_diacritics 0'
+)
 """
 WHITESPACE = re.compile(r"\s+")
 
@@ -50,14 +70,17 @@ class SearchIndex:
             cursor.execute("BEGIN IMMEDIATE")
             try:
                 cursor.execute("DROP TABLE IF EXISTS search_fts")
+                cursor.execute("DROP TABLE IF EXISTS chunk_fts")
                 cursor.execute("DELETE FROM index_meta WHERE key IN ('root', 'log_size', 'schema_version')")
-                cursor.execute(FTS_SCHEMA)
+                cursor.execute(SEARCH_FTS_DDL)
+                cursor.execute(CHUNK_FTS_DDL)
                 cursor.execute("COMMIT")
             except BaseException:
                 cursor.execute("ROLLBACK")
                 raise
         else:
-            self.connection.executescript(FTS_SCHEMA)
+            self.connection.execute(SEARCH_FTS_DDL)
+            self.connection.execute(CHUNK_FTS_DDL)
 
     def _meta(self, key):
         row = self.connection.execute("SELECT value FROM index_meta WHERE key = ?", (key,)).fetchone()
@@ -169,3 +192,119 @@ class SearchIndex:
 
     def indexed_positions(self):
         return {row[0] for row in self.connection.execute("SELECT rowid FROM search_fts")}
+
+    def indexed_document_positions(self):
+        return {row[0] for row in self.connection.execute("SELECT DISTINCT doc_position FROM doc_chunks")}
+
+    def set_document_chunks(self, doc_position, space, chunks, tags, root_hex, *, log_size=0):
+        tags_tokens = " ".join(self.tokenize(" ".join(tags))) if tags else ""
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            old_ids = [r[0] for r in cursor.execute("SELECT chunk_id FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchall()]
+            for cid in old_ids:
+                cursor.execute("DELETE FROM chunk_fts WHERE rowid = ?", (cid,))
+            cursor.execute("DELETE FROM doc_chunks WHERE doc_position = ?", (doc_position,))
+            for chunk in chunks:
+                cursor.execute(
+                    "INSERT INTO doc_chunks(doc_position, chunk_index, space, heading_path, text) VALUES (?, ?, ?, ?, ?)",
+                    (doc_position, chunk["chunk_index"], space, chunk["heading_path"], chunk["text"]),
+                )
+                cid = cursor.lastrowid
+                cursor.execute(
+                    "INSERT INTO chunk_fts(rowid, content_tokens, heading_tokens, tags_tokens, space, doc_position, chunk_index) "
+                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                    (
+                        cid,
+                        " ".join(self.tokenize(chunk["text"])),
+                        " ".join(self.tokenize(chunk["heading_path"])),
+                        tags_tokens,
+                        space,
+                        doc_position,
+                        chunk["chunk_index"],
+                    ),
+                )
+            self._update_root_monotonic(cursor, root_hex, log_size)
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+
+    def remove_document(self, doc_position, root_hex, *, log_size=0):
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            old_ids = [r[0] for r in cursor.execute("SELECT chunk_id FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchall()]
+            for cid in old_ids:
+                cursor.execute("DELETE FROM chunk_fts WHERE rowid = ?", (cid,))
+            cursor.execute("DELETE FROM doc_chunks WHERE doc_position = ?", (doc_position,))
+            self._update_root_monotonic(cursor, root_hex, log_size)
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+
+    def rebuild_documents(self, documents, chunk_provider, root_hex, *, log_size=0):
+        prepared = [(pos, documents[pos], chunk_provider(pos)) for pos in sorted(documents)]
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute("DELETE FROM chunk_fts")
+            cursor.execute("DELETE FROM doc_chunks")
+            for pos, doc, chunks in prepared:
+                if not chunks:
+                    continue
+                tags_tokens = " ".join(self.tokenize(" ".join(doc.get("tags", ())))) if doc.get("tags") else ""
+                for chunk in chunks:
+                    cursor.execute(
+                        "INSERT INTO doc_chunks(doc_position, chunk_index, space, heading_path, text) VALUES (?, ?, ?, ?, ?)",
+                        (pos, chunk["chunk_index"], doc["space"], chunk["heading_path"], chunk["text"]),
+                    )
+                    cid = cursor.lastrowid
+                    cursor.execute(
+                        "INSERT INTO chunk_fts(rowid, content_tokens, heading_tokens, tags_tokens, space, doc_position, chunk_index) "
+                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                        (
+                            cid,
+                            " ".join(self.tokenize(chunk["text"])),
+                            " ".join(self.tokenize(chunk["heading_path"])),
+                            tags_tokens,
+                            doc["space"],
+                            pos,
+                            chunk["chunk_index"],
+                        ),
+                    )
+            self._update_root_monotonic(cursor, root_hex, log_size)
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+
+    def chunk_candidates(self, query, spaces, limit):
+        tokens = self.tokenize(query)
+        if not tokens or not spaces or limit <= 0:
+            return []
+        marks = ", ".join("?" for _ in spaces)
+        rows = self.connection.execute(
+            f"SELECT c.chunk_id, c.doc_position, c.chunk_index, c.heading_path, c.text, "
+            f"bm25(chunk_fts, ?, ?, ?, 0.0, 0.0, 0.0) AS score "
+            f"FROM chunk_fts JOIN doc_chunks c ON c.chunk_id = chunk_fts.rowid "
+            f"WHERE chunk_fts MATCH ? AND chunk_fts.space IN ({marks}) "
+            f"ORDER BY score LIMIT ?",
+            (*self.bm25_weights, _match_expression(tokens), *spaces, limit),
+        )
+        return [
+            {
+                "chunk_id": row[0],
+                "doc_position": row[1],
+                "chunk_index": row[2],
+                "heading_path": row[3],
+                "text": row[4],
+                "score": -row[5],
+            }
+            for row in rows
+        ]
+
+    def document_chunk_count(self, doc_position):
+        row = self.connection.execute("SELECT COUNT(*) FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchone()
+        return int(row[0]) if row else 0

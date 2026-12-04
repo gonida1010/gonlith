@@ -57,6 +57,37 @@ def ui(
 
 
 @app.command()
+def add(
+    source: str = typer.Argument(..., help="File path (md, txt, pdf, docx, html) or http/https URL."),
+    space: str | None = typer.Option(None, "--space", help="Target space."),
+    tag: list[str] = typer.Option([], "--tag", help="Tag to attach (repeatable)."),
+    ocr: bool = typer.Option(False, "--ocr", help="Use docling OCR converter for scanned PDFs."),
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON."),
+):
+    """Ingest a file or web URL into the knowledge store."""
+    from gonlith.service import MemoryService, ServiceError
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        outcome = service.ingest(source, space=space, tags=tag, client="cli", writer="human", use_ocr=ocr)
+    except ServiceError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    finally:
+        service.close()
+    if as_json:
+        json.dump(outcome, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        verb = "already ingested" if outcome["duplicate"] else "ingested"
+        typer.echo(f"{verb} document #{outcome['id']}: {outcome['title']} ({outcome['chunks']} chunks)")
+        if outcome.get("needs_ocr"):
+            typer.echo("  hint: low text density detected (scanned PDF?); retry with `gonlith add --ocr`")
+
+
+@app.command()
 def search(
     query: str,
     space: str | None = typer.Option(None, "--space", help="Space to search in addition to personal."),

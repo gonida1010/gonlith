@@ -268,6 +268,68 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         live = request.query_params.get("live", "0") == "1"
         return JSONResponse(run_doctor(home, settings, live=live, user_home=user_home))
 
+    async def api_list_documents(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        params = request.query_params
+        return JSONResponse(
+            _service().list_documents(
+                space=params.get("space") or None,
+                status=params.get("status") or "active",
+            )
+        )
+
+    async def api_upload_document(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        params = request.query_params
+        filename = params.get("filename") or "upload.txt"
+        space = params.get("space") or None
+        use_ocr = params.get("use_ocr", "0") == "1"
+        raw_bytes = await request.body()
+        try:
+            outcome = _service().ingest_bytes(
+                filename,
+                raw_bytes,
+                source_kind="upload",
+                source_uri=filename,
+                space=space,
+                client="web-ui",
+                writer="human",
+                use_ocr=use_ocr,
+            )
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome, status_code=201)
+
+    async def api_ingest_url(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        body = await request.json()
+        url = (body.get("url") or "").strip()
+        try:
+            outcome = _service().ingest_url(
+                url,
+                space=body.get("space") or None,
+                tags=body.get("tags") or [],
+                client="web-ui",
+                writer="human",
+            )
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome, status_code=201)
+
+    async def api_resolve_problem(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        problem_id = int(request.path_params["problem_id"])
+        _service().problems_store.resolve(problem_id)
+        return JSONResponse({"resolved": problem_id})
+
     routes = [
         Route("/auth", auth_exchange, methods=["GET"]),
         Route("/", index_page, methods=["GET"]),
@@ -286,6 +348,10 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         Route("/api/clients/{client_id:str}/connect", api_client_connect, methods=["POST"]),
         Route("/api/clients/{client_id:str}/disconnect", api_client_disconnect, methods=["POST"]),
         Route("/api/doctor", api_doctor, methods=["GET"]),
+        Route("/api/documents", api_list_documents, methods=["GET"]),
+        Route("/api/documents/upload", api_upload_document, methods=["POST"]),
+        Route("/api/documents/url", api_ingest_url, methods=["POST"]),
+        Route("/api/documents/problems/{problem_id:int}/resolve", api_resolve_problem, methods=["POST"]),
     ]
     app = Starlette(routes=routes, lifespan=lifespan)
     app.add_middleware(LocalSecurityMiddleware)

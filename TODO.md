@@ -53,7 +53,7 @@
 - [x] S3 관리 화면 1차: localhost + MCP Apps(`ui://`) 공용 UI(검색·보기·편집·휴지통·이력·되돌리기·AI가 아는 나) · starlette, uvicorn, mcp
 - [x] S3a Markdown 거울 폴더 (`docs/design.md` §7.4)
 - [x] S4 setup 마법사·doctor·클라이언트 자동 연결 (V4, V14)
-- [ ] S5 문서 수집 1차: 끌어다 놓기·add·ingest(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(docling), md/txt/pdf/docx/웹 (V11) · markitdown, pypdf, trafilatura, docling
+- [x] S5 문서 수집 1차: 끌어다 놓기·add·ingest(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(docling), md/txt/pdf/docx/웹 (V11) · markitdown, pypdf, trafilatura, docling
 - [ ] S5b 음성·대본 수집: 대본 파일 가져오기(필수), 녹음 파일 음성 인식(선택 설치, CER 통과 시) · whisper.cpp, silero-vad, sherpa-onnx
 - [ ] S6 감시 폴더·재수집·SQLite 리스 백그라운드 담당·jobs 큐·VACUUM INTO 자동 백업 · watchfiles
 

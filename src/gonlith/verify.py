@@ -22,6 +22,7 @@ class VerifiedLog:
     leaf_hashes: list = field(default_factory=list)
     frontier: Frontier = field(default_factory=Frontier)
     memories: dict = field(default_factory=dict)
+    documents: dict = field(default_factory=dict)
     archives: dict = field(default_factory=dict)
     revisions: dict = field(default_factory=dict)
     restores: dict = field(default_factory=dict)
@@ -174,7 +175,7 @@ def _apply(state, store, position, entry):
         state.origin = body["origin"]
         return
     if body["kind"] == "archive":
-        target = state.memories.get(body["target"])
+        target = state.memories.get(body["target"]) or state.documents.get(body["target"])
         if target is None or target["status"] != "active":
             _fail(state, position, f"archive target {body['target']} is not an active memory")
             return
@@ -190,13 +191,13 @@ def _apply(state, store, position, entry):
                 "writer": body["writer"],
                 "client": body["client"],
                 "space": target["space"],
-                "category": target["category"],
+                "category": target.get("category", "document"),
                 "reason": body["reason"],
             }
         )
         return
     if body["kind"] == "restore":
-        target = state.memories.get(body["target"])
+        target = state.memories.get(body["target"]) or state.documents.get(body["target"])
         if target is None or target["status"] != "archived":
             _fail(state, position, f"restore target {body['target']} is not an archived memory")
             return
@@ -212,8 +213,36 @@ def _apply(state, store, position, entry):
                 "writer": body["writer"],
                 "client": body["client"],
                 "space": target["space"],
-                "category": target["category"],
+                "category": target.get("category", "document"),
                 "reason": body["reason"],
+            }
+        )
+        return
+    if body["kind"] == "document":
+        doc = dict(
+            body,
+            position=position,
+            content_position=position,
+            integrity="ok",
+            status="active",
+            origin="external",
+            updated_at=body["recorded_at"],
+        )
+        if not _content_ok(store, position, body["content_hash"]):
+            doc["integrity"] = "broken"
+            state.problems.append(Problem(position, "content missing or hash mismatch"))
+        state.documents[position] = doc
+        state.events.append(
+            {
+                "position": position,
+                "kind": "document",
+                "target": position,
+                "recorded_at": body["recorded_at"],
+                "writer": body["writer"],
+                "client": body["client"],
+                "space": body["space"],
+                "category": "document",
+                "reason": body["converter"],
             }
         )
         return
@@ -272,8 +301,8 @@ def _apply(state, store, position, entry):
         )
         return
     for target in body["derived_from"]:
-        if target not in state.memories:
-            _fail(state, position, f"derived_from {target} is not a memory")
+        if target not in state.memories and target not in state.documents:
+            _fail(state, position, f"derived_from {target} is not a memory or document")
             return
     memory = dict(
         body,
@@ -352,21 +381,21 @@ def extend(state, store):
 
 
 def read_content(state, store, position, *, version_position=None):
-    memory = state.memories.get(position)
-    if memory is None:
+    item = state.memories.get(position) or state.documents.get(position)
+    if item is None:
         return None
     if version_position is None:
-        if memory["integrity"] != "ok":
+        if item["integrity"] != "ok":
             return None
-        content_pos = memory["content_position"]
-        expected_hash = memory["content_hash"]
+        content_pos = item["content_position"]
+        expected_hash = item["content_hash"]
         row = store.content_at(content_pos)
         if row is None or entries.content_hash(row[0], row[1]) != expected_hash:
-            memory["integrity"] = "broken"
+            item["integrity"] = "broken"
             state.problems.append(Problem(content_pos, "content missing or hash mismatch"))
             return None
         return row[1].decode("utf-8")
-    snapshot = next((item for item in memory["versions"] if item["position"] == version_position), None)
+    snapshot = next((v for v in item.get("versions", []) if v["position"] == version_position), None)
     if snapshot is None or snapshot["integrity"] != "ok":
         return None
     row = store.content_at(version_position)

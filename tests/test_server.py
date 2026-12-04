@@ -50,7 +50,7 @@ def test_tools_are_listed_with_configured_descriptions(server):
         for name, tool in tools.items()
         if tool.meta and tool.meta.get("ui", {}).get("visibility") == ["app"]
     }
-    assert model_tools == {"remember", "search", "forget", "manage"}
+    assert model_tools == {"remember", "search", "forget", "ingest", "manage"}
     assert {"ui_about_me", "ui_list", "ui_get", "ui_create", "ui_revise", "ui_archive", "ui_restore", "ui_revert", "ui_history", "ui_undo"} <= app_only_tools
     assert tools["remember"].description == settings["server"]["remember_description"]
     properties = tools["remember"].input_schema["properties"]

@@ -156,8 +156,8 @@ class Store:
             entries.validate(body, position)
             for target in body["derived_from"]:
                 row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
-                if row is None or entries.unwrap(row[0]).get("kind") != "memory":
-                    raise StoreError(f"derived_from {target} is not a memory")
+                if row is None or entries.unwrap(row[0]).get("kind") not in ("memory", "document"):
+                    raise StoreError(f"derived_from {target} is not a memory or document")
             cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
             cursor.execute(
                 "INSERT INTO contents(position, salt, content) VALUES (?, ?, ?)", (position, salt, content_bytes)
@@ -186,8 +186,8 @@ class Store:
             position = cursor.execute("SELECT COALESCE(MAX(position) + 1, 0) FROM log").fetchone()[0]
             entries.validate(body, position)
             row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
-            if row is None or entries.unwrap(row[0]).get("kind") != "memory":
-                raise StoreError(f"{target} is not a memory")
+            if row is None or entries.unwrap(row[0]).get("kind") not in ("memory", "document"):
+                raise StoreError(f"{target} is not a memory or document")
             if _current_status(cursor, target) != "active":
                 raise StoreError(f"{target} is already archived")
             cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
@@ -272,8 +272,8 @@ class Store:
             position = cursor.execute("SELECT COALESCE(MAX(position) + 1, 0) FROM log").fetchone()[0]
             entries.validate(body, position)
             row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
-            if row is None or entries.unwrap(row[0]).get("kind") != "memory":
-                raise StoreError(f"{target} is not a memory")
+            if row is None or entries.unwrap(row[0]).get("kind") not in ("memory", "document"):
+                raise StoreError(f"{target} is not a memory or document")
             if _current_status(cursor, target) != "archived":
                 raise StoreError(f"{target} is not archived")
             cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
@@ -282,6 +282,58 @@ class Store:
                     "INSERT OR REPLACE INTO dedup(space, norm_hash, position) VALUES (?, ?, ?)",
                     (dedup_space, dedup_norm_hash, target),
                 )
+            return position
+
+        return self._transaction(work)
+
+    def append_document(
+        self,
+        content,
+        *,
+        space,
+        title,
+        source_kind,
+        source_uri,
+        media_type,
+        raw_hash,
+        converter,
+        tags,
+        writer,
+        client,
+        session,
+    ):
+        if not isinstance(content, str) or content == "":
+            raise StoreError("document content must be a non-empty string")
+        try:
+            content_bytes = content.encode("utf-8")
+        except UnicodeEncodeError as error:
+            raise StoreError(f"content is not valid Unicode: {error}") from error
+        salt = os.urandom(entries.SALT_BYTES)
+        body = entries.document_body(
+            space=space,
+            title=title,
+            source_kind=source_kind,
+            source_uri=source_uri,
+            media_type=media_type,
+            raw_hash=raw_hash,
+            digest=entries.content_hash(salt, content_bytes),
+            converter=converter,
+            tags=tags,
+            recorded_at=entries.now_timestamp(),
+            writer=writer,
+            client=client,
+            session=session,
+        )
+
+        def work(cursor):
+            position = cursor.execute("SELECT COALESCE(MAX(position) + 1, 0) FROM log").fetchone()[0]
+            if position == 0:
+                raise StoreError("log is not initialized")
+            entries.validate(body, position)
+            cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
+            cursor.execute(
+                "INSERT INTO contents(position, salt, content) VALUES (?, ?, ?)", (position, salt, content_bytes)
+            )
             return position
 
         return self._transaction(work)

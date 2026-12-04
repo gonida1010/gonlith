@@ -145,6 +145,8 @@ Zep/Graphiti ([2501.13956](https://arxiv.org/abs/2501.13956)): 간선마다 유�
 | unstructured | 0.27.37 (2026-11-06) | Apache-2.0 | 제외 (`requires_python <3.14`) |
 | httpx | 0.28.1 (2024-12-06) | BSD | 2026 릴리스 없음 → 직접 의존 금지, `mcp`의 간접 의존성으로만 |
 
+* **S5 설치 실측 (2026-12-04, Python 3.14.4, `uv` `no-build = true`):** `pypdf` 7.2.0, `markitdown[docx]` 0.1.9 (`mammoth` 1.13.0 포함), `trafilatura` 2.4.0이 cp314 바이너리 휠만으로 정상 설치·시작 훅 검사 통과 (`확인`). 반면 `docling` 2.151~2.154는 `typer>=0.19.0,<0.28.0`을 요구해 `typer>=0.29`와 충돌하므로 `pyproject.toml` 선택 의존성에 넣지 않고 외부 CLI/별도 환경 호출(`ingest.docling_command`)로 지원한다 (`판단`).
+
 ## 9. 평가용 공개 데이터셋 (2026-11-21, HF API로 날짜·크기 확인)
 
 평가에만 쓰고 재배포하지 않는다. 받는 목록과 고정 커밋은 `eval/datasets.toml`, 파일 SHA-256은 `eval/datasets.lock.json`, 캐시는 `eval/.cache/`(git 제외)에 둔다. 2026년에 공개되었거나 2026년에 갱신된 데이터만 쓴다(AGENTS.md).

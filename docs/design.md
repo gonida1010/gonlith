@@ -508,7 +508,7 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | S3 | 관리 화면 1차 (완료): localhost + MCP Apps(`ui://`) 공용 UI(검색·보기·편집·휴지통·이력·되돌리기·AI가 아는 나, D13) | 관리 작업 단계 수, 미지원 클라이언트 폴백 100% (`docs/measurements/s3-management-ui.md`) |
 | S3a | Markdown 거울 폴더 (완료, §7.4) | 거울과 저장소 내용 일치율 100%, 변경 후 반영 p95 0.97 ms, `hidden` 누출 0 (`docs/measurements/s3a-markdown-mirror.md`) |
 | S4 | `setup` 마법사·`doctor`·자동 연결 (완료) | 수동 편집 0, 1명령/1클릭 연결, 라이브 stdio 기동+프로브 p50 311 ms (`docs/measurements/s4-setup-doctor.md`) |
-| S5 | 문서 수집 1차: 끌어다 놓기·`add`·`ingest`(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(`docling`), md/txt/pdf/docx/웹, 조각·검색 | 형식별 수집 성공률, 맥락 머리말 유무 Recall@5 A/B |
+| S5 | 문서 수집 1차 (완료): 끌어다 놓기·`add`·`ingest`(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(`docling`), md/txt/pdf/docx/웹, 조각·검색 | 형식별 수집 100%, 맥락 머리말 R@5 0.083→1.000, 콜드 기동 p50 315 ms (`docs/measurements/s5-document-ingest.md`) |
 | S5b | 음성·대본 수집: 녹음 파일 음성 인식, .txt·.srt·.vtt·대화 내보내기 가져오기 (§8.5) | 한국어 음성 인식 CER(낭독·대화), 화자 구분 정확도 |
 | S6 | 감시 폴더·재수집, SQLite 리스 백그라운드 담당·`jobs` 큐·`VACUUM INTO` 자동 백업 | 변경 반영 정확도·지연, 비정상 종료 후 리스 인계 100% |
 | S7 | 한국어·하이브리드(RRF)·리랭커 검색 측정, 임베딩·벡터 백엔드 선택 (D14: `KURE-v2/v3`·`Qwen3-0.6B`·`fastembed`·`model2vec`·`sqlite-vec`·`zvec`) | 평가셋 Recall@5·nDCG@10 (S2 기준선 대비), 설치 크기·지연 |

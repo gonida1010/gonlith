@@ -58,6 +58,25 @@ REVISE_FIELDS = frozenset(
     }
 )
 RESTORE_FIELDS = frozenset({"kind", "target", "recorded_at", "writer", "client", "session", "reason"})
+DOCUMENT_SOURCE_KINDS = ("file", "url", "upload")
+DOCUMENT_FIELDS = frozenset(
+    {
+        "kind",
+        "space",
+        "title",
+        "source_kind",
+        "source_uri",
+        "media_type",
+        "raw_hash",
+        "content_hash",
+        "converter",
+        "tags",
+        "recorded_at",
+        "writer",
+        "client",
+        "session",
+    }
+)
 EXTERNAL_SOURCES = frozenset({"tool_output", "web", "file"})
 
 
@@ -277,6 +296,22 @@ def _validate_restore(body, position):
         raise EntryError("reason must be a string or null")
 
 
+def _validate_document(body):
+    _require_fields(body, DOCUMENT_FIELDS)
+    for name in ("space", "title", "source_uri", "media_type", "converter"):
+        if not _is_nonempty_text(body[name]):
+            raise EntryError(f"{name} must be a non-empty string")
+    if body["source_kind"] not in DOCUMENT_SOURCE_KINDS:
+        raise EntryError("invalid source_kind")
+    for hash_field in ("raw_hash", "content_hash"):
+        if not isinstance(body[hash_field], str) or not HEX32_PATTERN.fullmatch(body[hash_field]):
+            raise EntryError(f"{hash_field} must be 64 lowercase hex characters")
+    tags = body["tags"]
+    if not isinstance(tags, list) or not all(_is_nonempty_text(tag) for tag in tags) or tags != sorted(set(tags)):
+        raise EntryError("tags must be a sorted list of unique non-empty strings")
+    _validate_actor(body)
+
+
 def validate(body, position):
     kind = body.get("kind")
     if position == 0:
@@ -291,6 +326,8 @@ def validate(body, position):
         _validate_revise(body, position)
     elif kind == "restore":
         _validate_restore(body, position)
+    elif kind == "document":
+        _validate_document(body)
     else:
         raise EntryError(f"unknown or misplaced kind {kind!r}")
 
@@ -380,4 +417,38 @@ def restore_body(*, target, recorded_at, writer, client, session, reason):
         "client": client,
         "session": session,
         "reason": reason,
+    }
+
+
+def document_body(
+    *,
+    space,
+    title,
+    source_kind,
+    source_uri,
+    media_type,
+    raw_hash,
+    digest,
+    converter,
+    tags,
+    recorded_at,
+    writer,
+    client,
+    session,
+):
+    return {
+        "kind": "document",
+        "space": space,
+        "title": title,
+        "source_kind": source_kind,
+        "source_uri": source_uri,
+        "media_type": media_type,
+        "raw_hash": raw_hash,
+        "content_hash": digest,
+        "converter": converter,
+        "tags": sorted(set(tags)),
+        "recorded_at": recorded_at,
+        "writer": writer,
+        "client": client,
+        "session": session,
     }

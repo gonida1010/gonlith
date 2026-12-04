@@ -249,6 +249,7 @@ button, select, input, textarea {
     <button class="tab" data-tab="search" id="tab-search"></button>
     <button class="tab" data-tab="trash" id="tab-trash"></button>
     <button class="tab" data-tab="history" id="tab-history"></button>
+    <button class="tab" data-tab="documents" id="tab-documents"></button>
     <button class="tab" data-tab="clients" id="tab-clients"></button>
   </nav>
 
@@ -360,6 +361,9 @@ async function api(action, payload = {}) {
     connect_client: ["POST", `/api/clients/${payload.client_id}/connect`],
     disconnect_client: ["POST", `/api/clients/${payload.client_id}/disconnect`],
     doctor: ["GET", "/api/doctor"],
+    documents: ["GET", "/api/documents"],
+    ingest_url: ["POST", "/api/documents/url"],
+    resolve_problem: ["POST", `/api/documents/problems/${payload.problem_id}/resolve`],
   };
   let [method, url] = map[action];
   const options = { method, credentials: "same-origin", headers: {} };
@@ -401,6 +405,7 @@ function applyLocale() {
   document.getElementById("tab-search").textContent = t("tab_search");
   document.getElementById("tab-trash").textContent = t("tab_trash");
   document.getElementById("tab-history").textContent = t("tab_history");
+  document.getElementById("tab-documents").textContent = t("tab_documents");
   document.getElementById("tab-clients").textContent = t("tab_clients");
   document.getElementById("q").placeholder = t("search_placeholder");
   document.getElementById("btn-search").textContent = t("search_button");
@@ -521,6 +526,78 @@ async function renderView() {
             <button class="btn" data-act="undo" data-position="${ev.position}">${esc(t("undo"))}</button>
           </div>
         </article>`).join("") + `</div>`;
+    } else if (state.tab === "documents") {
+      if (isAppsHost) {
+        view.innerHTML = `<div class="empty">gonlith add &lt;file|url&gt;</div>`;
+        return;
+      }
+      const data = await api("documents");
+      updateHeader(data.status);
+      const docCards = (data.documents || []).map((d) => `
+        <article class="card">
+          <div class="card-top">
+            <div class="meta">
+              <span class="pill">#${d.id}</span>
+              <strong>${esc(d.title)}</strong>
+              <span class="pill">${esc(d.space)}</span>
+              <span class="pill">${esc(d.converter)}</span>
+              <span class="pill">${d.chunks} chunks</span>
+            </div>
+            <div class="actions">
+              <button class="btn danger" data-act="trash" data-id="${d.id}">${esc(t("trash"))}</button>
+            </div>
+          </div>
+          <div class="meta">${esc(d.source_uri)} · ${esc((d.recorded_at || "").slice(0, 10))}</div>
+        </article>`).join("");
+      const probCards = (data.problems || []).length
+        ? `<section class="group" style="margin-top:16px"><h3>${esc(t("problems_title"))} (${data.problems.length})</h3><div class="grid">` +
+          data.problems.map((p) => `
+            <article class="card">
+              <div class="card-top">
+                <div class="meta">
+                  <strong>${esc(p.source_uri)}</strong>
+                  ${p.needs_ocr ? `<span class="pill warn">${esc(t("ocr_hint"))}</span>` : ""}
+                </div>
+                <button class="btn" data-act="resolve_problem" data-pid="${p.id}">${esc(t("dismiss"))}</button>
+              </div>
+              <div class="content">${esc(p.reason)}</div>
+            </article>`).join("") + `</div></section>`
+        : "";
+      view.innerHTML = `
+        <section class="filters">
+          <input type="search" id="doc-url" placeholder="${esc(t("url_placeholder"))}" />
+          <button class="btn primary" id="btn-ingest-url">${esc(t("ingest_url_btn"))}</button>
+        </section>
+        <div id="dropzone" class="empty" style="cursor:pointer;margin-bottom:14px">${esc(t("drop_hint"))}<input type="file" id="doc-file" style="display:none" /></div>
+        ${docCards ? `<div class="grid">${docCards}</div>` : `<div class="empty">${esc(t("docs_empty"))}</div>`}
+        ${probCards}`;
+      const uploadFile = async (file) => {
+        if (!file) return;
+        const res = await fetch(`/api/documents/upload?filename=${encodeURIComponent(file.name)}`, {
+          method: "POST",
+          credentials: "same-origin",
+          body: file,
+        });
+        const out = await res.json();
+        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
+        showToast(t("ingested_ok"));
+        await renderView();
+      };
+      const dz = document.getElementById("dropzone");
+      const fi = document.getElementById("doc-file");
+      dz.onclick = () => fi.click();
+      fi.onchange = () => uploadFile(fi.files[0]).catch((e) => showToast(e.message));
+      dz.ondragover = (ev) => { ev.preventDefault(); };
+      dz.ondrop = (ev) => { ev.preventDefault(); uploadFile(ev.dataTransfer.files[0]).catch((e) => showToast(e.message)); };
+      document.getElementById("btn-ingest-url").onclick = async () => {
+        try {
+          await api("ingest_url", { url: document.getElementById("doc-url").value.trim() });
+          showToast(t("ingested_ok"));
+          await renderView();
+        } catch (err) {
+          showToast(err.message);
+        }
+      };
     } else if (state.tab === "clients") {
       if (isAppsHost) {
         view.innerHTML = `<div class="empty">gonlith setup / gonlith doctor</div>`;
@@ -745,6 +822,9 @@ document.getElementById("view").onclick = async (e) => {
     } else if (act === "doctor") {
       const report = await api("doctor");
       showToast(report.ok ? t("doctor_ok") : t("doctor_warn"));
+    } else if (act === "resolve_problem") {
+      await api("resolve_problem", { problem_id: Number(btn.dataset.pid) });
+      await renderView();
     }
   } catch (err) {
     showToast(err.message);

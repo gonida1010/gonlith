@@ -1,7 +1,7 @@
 # Gonlith 데이터 형식 규격
 
 > 설계 정본: [`docs/design.md`](design.md) §6·§7. 이 문서는 다른 구현이 Gonlith 로그를 바이트 단위로 같게 읽고 검증할 수 있게 하는 규격이다.
-> **상태:** 3차 (S3 범위). `genesis`·`memory`·`archive`·`revise`·`restore` 항목, 엄격 판독, 체크포인트를 정의한다. `note`·`document`·`delete`·합치기 항목은 각 단계에서 추가한다. **공개 전까지 형식 판 1은 확정되지 않으며, 그 전에 만든 로그는 버린다** (`docs/design.md` §13.3, §16).
+> **상태:** 4차 (S5 범위). `genesis`·`memory`·`archive`·`revise`·`restore`·`document` 항목, 엄격 판독, 체크포인트를 정의한다. `note`·`delete`·합치기 항목은 각 단계에서 추가한다. **공개 전까지 형식 판 1은 확정되지 않으며, 그 전에 만든 로그는 버린다** (`docs/design.md` §13.3, §16).
 > 규범 용어 MUST/SHOULD는 RFC 2119·8174 뜻으로 쓴다.
 
 ## 1. 로그
@@ -141,7 +141,26 @@
 | `session` | 비어 있지 않은 문자열 | |
 | `reason` | 문자열 또는 `null` | |
 
-* 재생할 때 `target`이 휴지통(`archived`) 상태의 `memory`가 아니면 구조 오류다.
+* 재생할 때 `target`이 휴지통(`archived`) 상태의 `memory` 또는 `document`가 아니면 구조 오류다.
+
+### 3.6 `document` (수집 문서)
+
+| 필드 | 형식 | 뜻 |
+| :--- | :--- | :--- |
+| `kind` | `"document"` | |
+| `space` | 비어 있지 않은 문자열 | 저장 공간 |
+| `title` | 비어 있지 않은 문자열 | 문서 제목 |
+| `source_kind` | `"file"`·`"url"`·`"upload"` 중 하나 | 수집 경로 구분 |
+| `source_uri` | 비어 있지 않은 문자열 | 원본 파일 경로·URL·업로드 파일명 |
+| `media_type` | 비어 있지 않은 문자열 | MIME 형식 (예: `text/markdown`, `application/pdf`, `text/html`) |
+| `raw_hash` | `hex32` | 원본 바이트의 SHA-256 해시 |
+| `content_hash` | `hex32` | `SHA-256(salt ‖ 추출 Markdown UTF-8 바이트)`. 추출본은 `contents` 표의 이 항목 위치에 저장 |
+| `converter` | 비어 있지 않은 문자열 | 변환기 이름·버전 (예: `plain`, `pypdf:7.2.0`, `markitdown:0.1.9`, `trafilatura:2.4.0`, `docling`) |
+| `tags` | 문자열 배열 | 비어 있지 않은 문자열, 정렬·중복 없음 |
+| `recorded_at`, `writer`, `client`, `session` | 공통 행위자 필드 | |
+
+* `document` 항목의 `origin`은 항상 `"external"`이다 (`docs/design.md` §7.2, §14.2).
+* 문서 조각(chunk)은 파생 색인이므로 로그에 기록하지 않고 `contents`의 추출 Markdown에서 결정론적으로 재생성한다.
 
 ## 4. 내용
 
@@ -179,4 +198,7 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | `dedup` | `space`, `norm_hash`, `position` | 완전 중복 확인용 파생 표 (NFKC·대소문자·공백 정규화 해시). `append_memory` 트랜잭션 안에서 원자적으로 중복 확인 |
 | `index_meta` | `key`, `value` | 색인의 토크나이저 이름·스키마 판·로그 크기·로그 루트 |
 | `mirror_manifest` | `rel_path TEXT PRIMARY KEY`, `sha256 TEXT NOT NULL` | Markdown 거울 폴더(§7.4)의 마지막 생성 파일 해시. 사용자가 수동 수정한 거울 파일을 덮어쓰기 전에 감지해 수집함(`inbox`)에 보관하는 용도 |
+| `doc_chunks`, `chunk_fts` | `chunk_id`, `doc_position`, `chunk_index`, `heading_path`, `text` / FTS5 다중 컬럼 | 수집 문서 조각과 Contextual Chunking 파생 색인 (`docs/design.md` §8.2). `contents`에서 언제든 재구축 가능 |
+| `ingest_problems` | `id`, `source_uri`, `reason`, `needs_ocr`, `created_at` | 실패했거나 스캔 PDF(`docling` 권장)로 분류된 수집 문제 목록 (`docs/design.md` §8.2) |
+| `mcp_tasks` | `task_id`, `status`, `status_message`, `result_json`, `created_at`, `updated_at` | `io.modelcontextprotocol/tasks` 비동기 작업 상태 영속 표 (`docs/design.md` §11.1) |
 | `worker_lease`, `jobs` | S6에서 정의 | SQLite `BEGIN IMMEDIATE` 기반 백그라운드 담당 리스(lease)와 영속 작업 큐 (`docs/design.md` §6) |

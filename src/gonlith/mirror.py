@@ -88,6 +88,31 @@ def _render_category_markdown(space, category, items, header_notice):
     return "\n".join(lines).encode("utf-8")
 
 
+def _render_document_markdown(doc, content, header_notice):
+    lines = [
+        "---",
+        'generated_by: "gonlith"',
+        'kind: "document"',
+        f"id: {doc['position']}",
+        f"space: {_yaml_scalar(doc['space'])}",
+        f"title: {_yaml_scalar(doc['title'])}",
+        f"source_kind: {_yaml_scalar(doc['source_kind'])}",
+        f"source_uri: {_yaml_scalar(doc['source_uri'])}",
+        f"converter: {_yaml_scalar(doc['converter'])}",
+        f"raw_hash: {_yaml_scalar(doc['raw_hash'])}",
+        'origin: "external"',
+        f"tags: {json.dumps(doc.get('tags', []), ensure_ascii=False)}",
+        f"updated_at: {_yaml_scalar(doc['updated_at'])}",
+        "---",
+        "",
+        header_notice,
+        "",
+        content,
+        "",
+    ]
+    return "\n".join(lines).encode("utf-8")
+
+
 def _atomic_write(target, payload):
     target.parent.mkdir(parents=True, exist_ok=True)
     fd, tmp_name = tempfile.mkstemp(prefix=".mirror-", dir=target.parent)
@@ -117,6 +142,9 @@ class MarkdownMirror:
 
     def _rel_path(self, space, category):
         return f"{_safe_segment(space)}/{_safe_segment(category)}.md"
+
+    def _doc_rel_path(self, doc):
+        return f"{_safe_segment(doc['space'])}/documents/{doc['position']}-{_safe_segment(doc['title'])}.md"
 
     def _target_path(self, rel_path):
         root = self.mirror_dir.resolve()
@@ -150,7 +178,7 @@ class MarkdownMirror:
                 except OSError:
                     pass
 
-    def sync(self, memories, read_content, *, only_keys=None):
+    def sync(self, memories, read_content, *, only_keys=None, documents=None, only_doc_ids=None):
         if not self.enabled:
             return {"written": 0, "removed": 0, "preserved": []}
         grouped = {}
@@ -173,10 +201,29 @@ class MarkdownMirror:
             rel_path = self._rel_path(space, category)
             desired[rel_path] = _render_category_markdown(space, category, items, self.header_notice)
 
-        if only_keys is None:
+        docs_map = documents or {}
+        for position, doc in docs_map.items():
+            if only_doc_ids is not None and position not in only_doc_ids:
+                continue
+            if doc["status"] != "active" or doc["integrity"] != "ok":
+                continue
+            if self.is_hidden(doc["space"]):
+                continue
+            content = read_content(position)
+            if content is None:
+                continue
+            desired[self._doc_rel_path(doc)] = _render_document_markdown(doc, content, self.header_notice)
+
+        if only_keys is None and only_doc_ids is None:
             candidate_removals = set(manifest) - set(desired)
         else:
-            scoped_rel_paths = {self._rel_path(space, category) for space, category in only_keys}
+            scoped_rel_paths = set()
+            if only_keys is not None:
+                scoped_rel_paths.update(self._rel_path(space, category) for space, category in only_keys)
+            if only_doc_ids is not None:
+                for doc_id in only_doc_ids:
+                    if doc_id in docs_map:
+                        scoped_rel_paths.add(self._doc_rel_path(docs_map[doc_id]))
             candidate_removals = (scoped_rel_paths & set(manifest)) - set(desired)
 
         written, removed, preserved = 0, 0, []

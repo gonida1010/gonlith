@@ -6,6 +6,16 @@ from pathlib import Path
 
 from gonlith import entries
 from gonlith.index import SearchIndex, dedup_hash
+from gonlith.ingest import (
+    IngestError,
+    IngestProblemStore,
+    chunk_markdown,
+    extract_markdown,
+    fetch_url,
+    is_url,
+    sha256_hex,
+    store_blob,
+)
 from gonlith.mirror import MarkdownMirror
 from gonlith.store import Store, StoreError, sync_folder_warning
 from gonlith.verify import extend, read_content, replay, sync_checkpoint, verify_with_checkpoint
@@ -64,6 +74,7 @@ class MemoryService:
             settings["search"]["tokenizer"],
             settings["search"]["bm25_weights"],
         )
+        self.problems_store = IngestProblemStore(self.store.connection)
         self.mirror = MarkdownMirror(self.home, self.store.connection, settings)
         self._version = self.store.data_version()
         self._ensure_index()
@@ -72,13 +83,38 @@ class MemoryService:
     def close(self):
         self.store.close()
 
-    def _sync_mirror(self, only_keys=None):
+    def _sync_mirror(self, only_keys=None, only_doc_ids=None):
         if self.mirror.enabled:
             self.mirror.sync(
                 self.state.memories,
                 lambda position: read_content(self.state, self.store, position),
                 only_keys=only_keys,
+                documents=self.state.documents,
+                only_doc_ids=only_doc_ids,
             )
+
+    def _active_documents(self):
+        return {
+            position: doc
+            for position, doc in self.state.documents.items()
+            if doc["status"] == "active" and doc["integrity"] == "ok"
+        }
+
+    def _chunk_document(self, position):
+        doc = self.state.documents.get(position)
+        if doc is None:
+            return []
+        content = read_content(self.state, self.store, position)
+        if not content:
+            return []
+        cfg = self.settings["ingest"]
+        return chunk_markdown(
+            doc["title"],
+            content,
+            max_chars=int(cfg["chunk_max_chars"]),
+            overlap_chars=int(cfg["chunk_overlap_chars"]),
+            contextual_headers=bool(cfg["contextual_headers"]),
+        )
 
     def _root(self):
         return self.state.root().hex()
@@ -96,6 +132,7 @@ class MemoryService:
 
     def _ensure_index(self):
         active = self._active()
+        active_docs = self._active_documents()
         if not self.index.is_current(self._root()) or self.index.indexed_positions() != set(active):
             self.index.rebuild(
                 active,
@@ -103,6 +140,9 @@ class MemoryService:
                 self._root(),
                 log_size=self.state.size,
             )
+            self.index.rebuild_documents(active_docs, self._chunk_document, self._root(), log_size=self.state.size)
+        elif self.index.indexed_document_positions() != set(active_docs):
+            self.index.rebuild_documents(active_docs, self._chunk_document, self._root(), log_size=self.state.size)
 
     def _advance(self):
         previous = self.state.size
@@ -114,6 +154,7 @@ class MemoryService:
             self._sync_mirror()
             return
         dirty_mirror = set()
+        dirty_docs = set()
         for position in range(previous, self.state.size):
             memory = self.state.memories.get(position)
             if memory is not None and memory["status"] == "active":
@@ -129,12 +170,27 @@ class MemoryService:
                         log_size=self.state.size,
                     )
                 dirty_mirror.add((memory["space"], memory["category"]))
+            doc = self.state.documents.get(position)
+            if doc is not None and doc["status"] == "active":
+                chunks = self._chunk_document(position)
+                self.index.set_document_chunks(
+                    position,
+                    doc["space"],
+                    chunks,
+                    doc["tags"],
+                    self._root(),
+                    log_size=self.state.size,
+                )
+                dirty_docs.add(position)
             if position in self.state.archives:
                 target_id = self.state.archives[position]
-                self.index.remove(target_id, self._root(), log_size=self.state.size)
-                target = self.state.memories.get(target_id)
-                if target is not None:
+                if target_id in self.state.memories:
+                    self.index.remove(target_id, self._root(), log_size=self.state.size)
+                    target = self.state.memories[target_id]
                     dirty_mirror.add((target["space"], target["category"]))
+                elif target_id in self.state.documents:
+                    self.index.remove_document(target_id, self._root(), log_size=self.state.size)
+                    dirty_docs.add(target_id)
             if position in self.state.revisions:
                 target_id = self.state.revisions[position]
                 target = self.state.memories.get(target_id)
@@ -155,22 +211,36 @@ class MemoryService:
                     dirty_mirror.add((target["space"], target["category"]))
             if position in self.state.restores:
                 target_id = self.state.restores[position]
-                target = self.state.memories.get(target_id)
-                if target is not None and target["status"] == "active":
-                    content = read_content(self.state, self.store, target_id)
-                    if content is not None:
-                        self.index.add(
+                if target_id in self.state.memories:
+                    target = self.state.memories[target_id]
+                    if target["status"] == "active":
+                        content = read_content(self.state, self.store, target_id)
+                        if content is not None:
+                            self.index.add(
+                                target_id,
+                                target["space"],
+                                content,
+                                self._root(),
+                                tags=target["tags"],
+                                category=target["category"],
+                                log_size=self.state.size,
+                            )
+                        dirty_mirror.add((target["space"], target["category"]))
+                elif target_id in self.state.documents:
+                    target = self.state.documents[target_id]
+                    if target["status"] == "active":
+                        chunks = self._chunk_document(target_id)
+                        self.index.set_document_chunks(
                             target_id,
                             target["space"],
-                            content,
+                            chunks,
+                            target["tags"],
                             self._root(),
-                            tags=target["tags"],
-                            category=target["category"],
                             log_size=self.state.size,
                         )
-                    dirty_mirror.add((target["space"], target["category"]))
-        if dirty_mirror:
-            self._sync_mirror(only_keys=dirty_mirror)
+                        dirty_docs.add(target_id)
+        if dirty_mirror or dirty_docs:
+            self._sync_mirror(only_keys=dirty_mirror, only_doc_ids=dirty_docs)
 
     def refresh(self):
         version = self.store.data_version()
@@ -225,7 +295,11 @@ class MemoryService:
         linked_derived = list(derived_from)
         laundering_suspected = False
         if writer == "agent" and entries.origin_of(source) == "own" and self._recent_external_ids:
-            external_refs = [position for position in self._recent_external_ids if position in self.state.memories]
+            external_refs = [
+                position
+                for position in self._recent_external_ids
+                if position in self.state.memories or position in self.state.documents
+            ]
             if external_refs:
                 linked_derived = sorted(set(linked_derived) | set(external_refs))
                 laundering_suspected = True
@@ -261,45 +335,81 @@ class MemoryService:
         }
         return outcome
 
-    def search(self, query, *, spaces=None, limit, as_of=None):
+    def search(self, query, *, spaces=None, limit, as_of=None, kinds=None):
         self.refresh()
         max_limit = self.settings["search"]["max_limit"]
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= max_limit:
             raise ServiceError(f"limit must be an integer between 1 and {max_limit}")
         if as_of is not None and not entries.is_valid_instant(as_of):
             raise ServiceError(f"invalid as_of instant {as_of!r}")
+        active_kinds = set(kinds) if kinds else {"memory", "document"}
+        unknown = active_kinds - {"memory", "document"}
+        if unknown:
+            raise ServiceError(f"unknown kinds {sorted(unknown)}")
         scope = list(dict.fromkeys(spaces or [self.default_space, self.personal_space]))
         pinned_boost = float(self.settings["search"]["pinned_boost"])
         fetch_limit = max(limit * 4, max_limit)
         results, warnings = [], []
         if self._sync_warning:
             warnings.append(self._sync_warning)
-        for position, score in self.index.candidates(query, scope, fetch_limit):
-            memory = self.state.memories.get(position)
-            if memory is None or memory["status"] != "active":
-                continue
-            if as_of is not None and not entries.instant_matches_window(as_of, memory["valid_from"], memory["valid_to"]):
-                continue
-            content = read_content(self.state, self.store, position)
-            if content is None:
-                warnings.append(f"memory {position} failed its integrity check and was withheld")
-                continue
-            boosted = score * pinned_boost if memory["pinned"] else score
-            results.append(dict(memory, id=position, content=content, score=boosted))
+        if "memory" in active_kinds:
+            for position, score in self.index.candidates(query, scope, fetch_limit):
+                memory = self.state.memories.get(position)
+                if memory is None or memory["status"] != "active":
+                    continue
+                if as_of is not None and not entries.instant_matches_window(as_of, memory["valid_from"], memory["valid_to"]):
+                    continue
+                content = read_content(self.state, self.store, position)
+                if content is None:
+                    warnings.append(f"memory {position} failed its integrity check and was withheld")
+                    continue
+                boosted = score * pinned_boost if memory["pinned"] else score
+                results.append(dict(memory, id=position, kind="memory", content=content, score=boosted))
+        if "document" in active_kinds and as_of is None:
+            for chunk in self.index.chunk_candidates(query, scope, fetch_limit):
+                doc = self.state.documents.get(chunk["doc_position"])
+                if doc is None or doc["status"] != "active":
+                    continue
+                if read_content(self.state, self.store, doc["position"]) is None:
+                    warnings.append(f"document {doc['position']} failed its integrity check and was withheld")
+                    continue
+                results.append(
+                    {
+                        "id": doc["position"],
+                        "kind": "document",
+                        "content": chunk["text"],
+                        "category": "document",
+                        "space": doc["space"],
+                        "tags": list(doc["tags"]),
+                        "origin": "external",
+                        "source": doc["source_kind"],
+                        "source_uri": doc["source_uri"],
+                        "title": doc["title"],
+                        "heading_path": chunk["heading_path"],
+                        "chunk_index": chunk["chunk_index"],
+                        "client": doc["client"],
+                        "recorded_at": doc["recorded_at"],
+                        "valid_from": None,
+                        "valid_to": None,
+                        "pinned": False,
+                        "version": 1,
+                        "score": chunk["score"],
+                    }
+                )
         results.sort(key=lambda item: item["score"], reverse=True)
         results = results[:limit]
-        for memory in results:
-            if memory["origin"] == "external" and memory["id"] not in self._recent_external_ids:
-                self._recent_external_ids.append(memory["id"])
+        for item in results:
+            if item["origin"] == "external" and item["id"] not in self._recent_external_ids:
+                self._recent_external_ids.append(item["id"])
         if not self.state.ok:
             warnings.append(f"store integrity problems: {len(self.state.problems)} (run `gonlith verify`)")
         return {"results": results, "warnings": warnings, "spaces": scope}
 
     def forget(self, memory_id, *, client, reason=None, writer="agent"):
         self.refresh()
-        memory = self.state.memories.get(memory_id)
-        if memory is None or memory["status"] != "active":
-            raise ServiceError(f"{memory_id} is not an active memory")
+        item = self.state.memories.get(memory_id) or self.state.documents.get(memory_id)
+        if item is None or item["status"] != "active":
+            raise ServiceError(f"{memory_id} is not an active memory or document")
         try:
             position = self.store.append_archive(memory_id, writer=writer, client=client, session=self.session, reason=reason)
         except (StoreError, entries.EntryError) as error:
@@ -309,10 +419,11 @@ class MemoryService:
 
     def restore(self, memory_id, *, client=None, writer="human", reason=None):
         self.refresh()
-        memory = self.state.memories.get(memory_id)
-        if memory is None or memory["status"] != "archived":
+        item = self.state.memories.get(memory_id) or self.state.documents.get(memory_id)
+        if item is None or item["status"] != "archived":
             raise ServiceError(f"{memory_id} is not in the trash")
-        current_content = read_content(self.state, self.store, memory_id)
+        is_memory = memory_id in self.state.memories
+        current_content = read_content(self.state, self.store, memory_id) if is_memory else None
         norm_hash = dedup_hash(current_content) if current_content is not None else None
         try:
             position = self.store.append_restore(
@@ -321,7 +432,7 @@ class MemoryService:
                 client=client,
                 session=self.session,
                 reason=reason,
-                dedup_space=memory["space"],
+                dedup_space=item["space"] if is_memory else None,
                 dedup_norm_hash=norm_hash,
             )
         except (StoreError, entries.EntryError) as error:
@@ -582,14 +693,173 @@ class MemoryService:
             warnings.append(f"store integrity problems: {len(self.state.problems)} (run `gonlith verify`)")
         return {"spaces": scope, "categories": grouped, "total_active": total_active, "warnings": warnings}
 
+    def ingest_bytes(
+        self,
+        filename,
+        raw_bytes,
+        *,
+        source_kind="upload",
+        source_uri=None,
+        media_type=None,
+        space=None,
+        tags=(),
+        client=None,
+        writer="human",
+        use_ocr=False,
+        copy_blob=True,
+    ):
+        self.refresh()
+        max_bytes = int(self.settings["ingest"]["max_upload_bytes"])
+        if len(raw_bytes) > max_bytes:
+            raise ServiceError(f"file exceeds max_upload_bytes ({max_bytes})")
+        space = space or self.default_space
+        effective_uri = source_uri or filename
+        raw_hash = store_blob(self.home, self.settings, raw_bytes)[0] if copy_blob else sha256_hex(raw_bytes)
+        for pos, existing in self.state.documents.items():
+            if (
+                existing["status"] == "active"
+                and existing["space"] == space
+                and existing["raw_hash"] == raw_hash
+                and not use_ocr
+            ):
+                return {
+                    "id": pos,
+                    "duplicate": True,
+                    "space": space,
+                    "title": existing["title"],
+                    "converter": existing["converter"],
+                    "chunks": self.index.document_chunk_count(pos),
+                    "needs_ocr": False,
+                }
+        try:
+            extracted = extract_markdown(raw_bytes, effective_uri, self.settings, media_type=media_type, use_ocr=use_ocr)
+        except IngestError as error:
+            self.problems_store.record(effective_uri, str(error), needs_ocr=False)
+            raise ServiceError(str(error)) from error
+        if not extracted["markdown"]:
+            reason = (
+                "no extractable text found (likely scanned PDF; retry with docling OCR)"
+                if extracted["needs_ocr"]
+                else "extracted document text is empty"
+            )
+            self.problems_store.record(effective_uri, reason, needs_ocr=bool(extracted["needs_ocr"]))
+            raise ServiceError(reason)
+        if extracted["needs_ocr"]:
+            self.problems_store.record(
+                effective_uri,
+                f"low text density ({extracted['chars_per_page']} chars/page); consider docling OCR re-extraction",
+                needs_ocr=True,
+            )
+        try:
+            position = self.store.append_document(
+                extracted["markdown"],
+                space=space,
+                title=extracted["title"],
+                source_kind=source_kind,
+                source_uri=effective_uri,
+                media_type=extracted["media_type"],
+                raw_hash=raw_hash,
+                converter=extracted["converter"],
+                tags=list(tags),
+                writer=writer,
+                client=client,
+                session=self.session,
+            )
+        except (StoreError, entries.EntryError) as error:
+            raise ServiceError(str(error)) from error
+        self._advance()
+        return {
+            "id": position,
+            "duplicate": False,
+            "space": space,
+            "title": extracted["title"],
+            "source_uri": effective_uri,
+            "converter": extracted["converter"],
+            "raw_hash": raw_hash,
+            "chunks": self.index.document_chunk_count(position),
+            "needs_ocr": bool(extracted["needs_ocr"]),
+            "chars_per_page": extracted["chars_per_page"],
+        }
+
+    def ingest_file(self, path, *, space=None, tags=(), client=None, writer="human", use_ocr=False, copy_blob=True):
+        file_path = Path(path).expanduser().resolve()
+        if not file_path.is_file():
+            raise ServiceError(f"file not found: {file_path}")
+        raw_bytes = file_path.read_bytes()
+        return self.ingest_bytes(
+            file_path.name,
+            raw_bytes,
+            source_kind="file",
+            source_uri=str(file_path),
+            space=space,
+            tags=tags,
+            client=client,
+            writer=writer,
+            use_ocr=use_ocr,
+            copy_blob=copy_blob,
+        )
+
+    def ingest_url(self, url, *, space=None, tags=(), client=None, writer="human"):
+        try:
+            raw_bytes, media_type, final_url = fetch_url(url, self.settings)
+        except IngestError as error:
+            self.problems_store.record(url, str(error), needs_ocr=False)
+            raise ServiceError(str(error)) from error
+        return self.ingest_bytes(
+            final_url,
+            raw_bytes,
+            source_kind="url",
+            source_uri=final_url,
+            media_type=media_type,
+            space=space,
+            tags=tags,
+            client=client,
+            writer=writer,
+            copy_blob=True,
+        )
+
+    def ingest(self, source, *, space=None, tags=(), client=None, writer="human", use_ocr=False):
+        if is_url(source):
+            return self.ingest_url(source, space=space, tags=tags, client=client, writer=writer)
+        return self.ingest_file(source, space=space, tags=tags, client=client, writer=writer, use_ocr=use_ocr)
+
+    def list_documents(self, *, space=None, status="active"):
+        self.refresh()
+        items = []
+        ordered = sorted(self.state.documents.values(), key=lambda d: (d["recorded_at"], d["position"]), reverse=True)
+        for doc in ordered:
+            if status and status != "all" and doc["status"] != status:
+                continue
+            if space and doc["space"] != space:
+                continue
+            items.append(
+                {
+                    "id": doc["position"],
+                    "title": doc["title"],
+                    "space": doc["space"],
+                    "source_kind": doc["source_kind"],
+                    "source_uri": doc["source_uri"],
+                    "media_type": doc["media_type"],
+                    "converter": doc["converter"],
+                    "raw_hash": doc["raw_hash"],
+                    "tags": list(doc["tags"]),
+                    "status": doc["status"],
+                    "recorded_at": doc["recorded_at"],
+                    "chunks": self.index.document_chunk_count(doc["position"]),
+                }
+            )
+        return {"documents": items, "problems": self.problems_store.list_all(), "status": self.status()}
+
     def status(self):
         self.refresh()
         memories = self.state.memories.values()
+        docs = self.state.documents.values()
         warnings = [self._sync_warning] if self._sync_warning else []
         return {
             "entries": self.state.size,
             "active": sum(m["status"] == "active" for m in memories),
             "archived": sum(m["status"] == "archived" for m in memories),
+            "documents": sum(d["status"] == "active" for d in docs),
             "spaces": dict(Counter(m["space"] for m in memories if m["status"] == "active")),
             "integrity_ok": self.state.ok,
             "problems": len(self.state.problems),

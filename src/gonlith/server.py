@@ -1,16 +1,177 @@
 # MCP 서버: remember·search·forget 도구와 상태 리소스, 결과를 텍스트와 구조화 출력에 함께 담는다 (docs/design.md §11, §14.2)
+from importlib.metadata import version
 import json
 import secrets
-from importlib.metadata import version
 from typing import Literal
+import uuid
 
 from mcp.server.apps import Apps, client_supports_apps
+from mcp.server.extension import Extension, MethodBinding
 from mcp.server.mcpserver import Context, MCPServer
-from mcp.types import CallToolResult, TextContent, ToolAnnotations
+from mcp.types import (
+    CallToolResult,
+    CancelTaskRequestParams,
+    CancelTaskResult,
+    CreateTaskResult,
+    GetTaskPayloadRequestParams,
+    GetTaskPayloadResult,
+    GetTaskRequestParams,
+    GetTaskResult,
+    ListTasksResult,
+    RequestParams,
+    Task,
+    TextContent,
+    ToolAnnotations,
+)
 
+from gonlith import entries
 from gonlith.entries import SOURCES
 from gonlith.service import ServiceError
 from gonlith.web import render_ui_html
+
+TASKS_SCHEMA = """
+CREATE TABLE IF NOT EXISTS mcp_tasks (
+    task_id TEXT PRIMARY KEY,
+    status TEXT NOT NULL,
+    status_message TEXT,
+    result_json TEXT,
+    created_at TEXT NOT NULL,
+    updated_at TEXT NOT NULL
+);
+"""
+
+
+class _ListTasksParams(RequestParams):
+    cursor: str | None = None
+
+
+class GonlithTasksExtension(Extension):
+    identifier = "io.modelcontextprotocol/tasks"
+
+    def __init__(self, connection):
+        self.connection = connection
+        self.connection.executescript(TASKS_SCHEMA)
+
+    def _row_to_task(self, row):
+        return Task(
+            task_id=row[0],
+            status=row[1],
+            status_message=row[2],
+            created_at=row[4],
+            last_updated_at=row[5],
+            ttl=None,
+            poll_interval=250,
+        )
+
+    def create_task(self, status_message=None):
+        task_id = uuid.uuid4().hex
+        now = entries.now_timestamp()
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute(
+                "INSERT INTO mcp_tasks(task_id, status, status_message, result_json, created_at, updated_at) "
+                "VALUES (?, 'working', ?, NULL, ?, ?)",
+                (task_id, status_message, now, now),
+            )
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+        return Task(task_id=task_id, status="working", status_message=status_message, created_at=now, last_updated_at=now, ttl=None, poll_interval=250)
+
+    def finish_task(self, task_id, status, result_payload, status_message=None):
+        now = entries.now_timestamp()
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute(
+                "UPDATE mcp_tasks SET status = ?, status_message = ?, result_json = ?, updated_at = ? WHERE task_id = ?",
+                (status, status_message, json.dumps(result_payload, ensure_ascii=False), now, task_id),
+            )
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+
+    def _get_row(self, task_id):
+        return self.connection.execute(
+            "SELECT task_id, status, status_message, result_json, created_at, updated_at FROM mcp_tasks WHERE task_id = ?",
+            (task_id,),
+        ).fetchone()
+
+    def methods(self):
+        async def handle_get(_ctx, params):
+            row = self._get_row(params.task_id)
+            if row is None:
+                raise ValueError(f"unknown task {params.task_id!r}")
+            return GetTaskResult(
+                task_id=row[0],
+                status=row[1],
+                status_message=row[2],
+                created_at=row[4],
+                last_updated_at=row[5],
+                ttl=None,
+                poll_interval=250,
+            )
+
+        async def handle_list(_ctx, _params):
+            rows = self.connection.execute(
+                "SELECT task_id, status, status_message, result_json, created_at, updated_at FROM mcp_tasks ORDER BY created_at DESC LIMIT 50"
+            ).fetchall()
+            return ListTasksResult(tasks=[self._row_to_task(row) for row in rows])
+
+        async def handle_result(_ctx, params):
+            row = self._get_row(params.task_id)
+            if row is None:
+                raise ValueError(f"unknown task {params.task_id!r}")
+            payload = json.loads(row[3]) if row[3] else {}
+            return GetTaskPayloadResult(**payload)
+
+        async def handle_cancel(_ctx, params):
+            row = self._get_row(params.task_id)
+            if row is None:
+                raise ValueError(f"unknown task {params.task_id!r}")
+            now = entries.now_timestamp()
+            cursor = self.connection.cursor()
+            cursor.execute("BEGIN IMMEDIATE")
+            try:
+                cursor.execute(
+                    "UPDATE mcp_tasks SET status = 'cancelled', status_message = 'cancelled by client', updated_at = ? WHERE task_id = ?",
+                    (now, params.task_id),
+                )
+                cursor.execute("COMMIT")
+            except BaseException:
+                cursor.execute("ROLLBACK")
+                raise
+            return CancelTaskResult(
+                task_id=row[0],
+                status="cancelled",
+                status_message="cancelled by client",
+                created_at=row[4],
+                last_updated_at=now,
+                ttl=None,
+                poll_interval=None,
+            )
+
+        return (
+            MethodBinding("tasks/get", GetTaskRequestParams, handle_get),
+            MethodBinding("tasks/list", _ListTasksParams, handle_list),
+            MethodBinding("tasks/result", GetTaskPayloadRequestParams, handle_result),
+            MethodBinding("tasks/cancel", CancelTaskRequestParams, handle_cancel),
+        )
+
+    async def intercept_tool_call(self, params, ctx, call_next):
+        if params.name == "ingest" and getattr(params, "task", None) is not None:
+            task = self.create_task("ingesting document")
+            result = await call_next(ctx)
+            is_err = bool(getattr(result, "is_error", False))
+            status = "failed" if is_err else "completed"
+            payload = result.model_dump(by_alias=True, exclude_none=True) if hasattr(result, "model_dump") else {}
+            self.finish_task(task.task_id, status, payload, status_message=status)
+            updated = self._row_to_task(self._get_row(task.task_id))
+            return CreateTaskResult(task=updated)
+        return await call_next(ctx)
 
 
 def _client_name(ctx):
@@ -327,11 +488,12 @@ def build_server(service, settings):
             return _error(str(error))
         return _result(json.dumps(data, ensure_ascii=False), data)
 
+    tasks_ext = GonlithTasksExtension(service.store.connection)
     server = MCPServer(
         name=server_settings["name"],
         version=version("gonlith"),
         instructions=server_settings["instructions"],
-        extensions=[apps],
+        extensions=[apps, tasks_ext],
     )
 
     Category = Literal[tuple(memory_settings["categories"])]
@@ -394,11 +556,12 @@ def build_server(service, settings):
         space: str | None = None,
         limit: int | None = None,
         as_of: str | None = None,
+        kinds: list[Literal["memory", "document"]] | None = None,
     ) -> CallToolResult:
         effective_limit = search_settings["default_limit"] if limit is None else limit
         spaces = [space, service.personal_space] if space else None
         try:
-            found = service.search(query, spaces=spaces, limit=effective_limit, as_of=as_of)
+            found = service.search(query, spaces=spaces, limit=effective_limit, as_of=as_of, kinds=kinds)
         except ServiceError as error:
             return _error(str(error))
         nonce = secrets.token_hex(text_settings["nonce_bytes"])
@@ -444,6 +607,41 @@ def build_server(service, settings):
         except ServiceError as error:
             return _error(str(error))
         return _result(f"#{id} moved to the trash", outcome)
+
+    @server.tool(
+        name="ingest",
+        description=server_settings["ingest_description"],
+        annotations=ToolAnnotations(
+            title="Ingest Document",
+            read_only_hint=False,
+            destructive_hint=False,
+            idempotent_hint=True,
+            open_world_hint=True,
+        ),
+    )
+    async def ingest(
+        source: str,
+        ctx: Context,
+        space: str | None = None,
+        tags: list[str] | None = None,
+        use_ocr: bool = False,
+    ) -> CallToolResult:
+        try:
+            outcome = service.ingest(
+                source,
+                space=space,
+                tags=tags or [],
+                client=_client_name(ctx),
+                writer="agent",
+                use_ocr=use_ocr,
+            )
+        except ServiceError as error:
+            return _error(str(error))
+        verb = "already ingested as" if outcome["duplicate"] else "ingested as"
+        msg = f"{verb} document #{outcome['id']} ({outcome['title']}, {outcome['chunks']} chunks) in space '{outcome['space']}'"
+        if outcome.get("needs_ocr"):
+            msg += "\nLow text density detected; consider re-ingesting with use_ocr=True (docling)."
+        return _result(msg, outcome)
 
     @server.resource("gonlith://status", name="status", mime_type="application/json")
     async def status() -> str:

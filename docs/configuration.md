@@ -21,6 +21,16 @@
 | `setup.server_key` | `gonlith` | 클라이언트 MCP 설정 파일에 등록하는 서버 키 이름 (Gemini CLI 정책상 밑줄 미포함, `docs/research.md` §12) | — |
 | `setup.backup_suffix` | `.gonlith.bak` | 클라이언트 설정 파일 수정 전 백업 파일 접미사 (`docs/design.md` §11.4) | — |
 | `src/gonlith/clients.toml` | 클라이언트 6종 경로·형식·호환표 | 자주 바뀌는 클라이언트별 설정 경로·로컬/외부 구분을 코드가 아닌 데이터 파일에 외부화 (`docs/design.md` §11.4, 확인일 2026-12-04) | 클라이언트 업데이트 시 |
+| `ingest.blobs_dir` | `blobs` | 업로드·수집 원본 파일의 내용 해시(`raw_hash`) 사본 저장 폴더 (`docs/design.md` §8.2) | — |
+| `ingest.chunk_max_chars` | `1200` | 문서 조각 최대 글자 수 (제목·문단 경계 분할 기준, S5 A/B 측정) | S7 임베딩 입력 한도와 함께 재측정 |
+| `ingest.chunk_overlap_chars` | `150` | 인접 문서 조각 겹침 글자 수 | S7 재측정 |
+| `ingest.contextual_headers` | `true` | Contextual Chunking(`[문서 제목 > 상위 헤딩 경로]` 머리말 자동 결합, `docs/design.md` §8.2) | S5 A/B 측정으로 검증 |
+| `ingest.pdf_min_chars_per_page` | `40` | PDF 페이지당 평균 추출 글자 수 임계값. 미만이면 스캔·복잡 표 PDF로 자동 분류해 `docling` 재추출 제안 (`docs/design.md` §8.2) | V11 PDF 묶음 측정 |
+| `ingest.web_max_bytes` | `5242880` | 웹 수집 본문 최대 크기 (5 MiB, `docs/design.md` §8.3) | — |
+| `ingest.web_timeout_seconds` | `15.0` | 웹 수집 요청 시간 제한 (`docs/design.md` §8.3) | — |
+| `ingest.max_upload_bytes` | `26214400` | 파일 업로드·수집 최대 크기 (25 MiB) | — |
+| `ingest.block_private_networks` | `true` | SSRF 방어: 사설·루프백·링크로컬 IP 주소 웹 수집 차단 (`docs/design.md` §8.3) | — |
+| `ingest.docling_command` | `docling` | 선택적 무거운 변환기(`docling`) 외부 실행 명령 (`docling` 2.151~2.154가 `typer<0.28`에 고정되어 별도 환경/CLI로 호출, `docs/research.md` §8) | `docling`의 `typer>=0.29` 지원 시 |
 | `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | S7 임베딩과 비교 |
 | `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 긴 응답은 `max_output_chars`가 막음 | S7 재측정 |
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |
