@@ -212,3 +212,36 @@ Zep/Graphiti ([2501.13956](https://arxiv.org/abs/2501.13956)): 간선마다 유�
   3. 음성 모드 AI가 대화 중 텍스트로 `remember` 호출
 
   실시간 음성 연결은 지금 규격으로는 없다.
+
+## 11. 2026-12 최신 기술·연구 반영 (2026-12-03)
+
+### 11.1 MCP 2026-07-28 확장과 설치된 `mcp` 2.3.0 SDK 확인
+
+로컬 가상환경의 `mcp` 2.3.0 패키지를 직접 검사했다 (`확인`).
+
+| 확장·기능 | 규격 식별자 | `mcp` 2.3.0 실제 지원 상태 | Gonlith 적용 계획 |
+| :--- | :--- | :--- | :--- |
+| `ToolAnnotations` | core (`read_only_hint`, `destructive_hint`, `idempotent_hint`, `open_world_hint`) | **완전 내장** (`MCPServer.tool(annotations=...)`) | S2 안정화에서 모든 도구에 즉시 적용 |
+| **MCP Apps** | `io.modelcontextprotocol/ui` (`ui://`, `text/html;profile=mcp-app`) | **완전 내장** (`mcp.server.apps.Apps`, `client_supports_apps(ctx)`) | S3부터 localhost와 공용 정적 HTML/JS로 동시 제공, 미지원 클라이언트는 텍스트+localhost 폴백 (D13) |
+| **Elicitation** | core (`ctx.elicit`, `ctx.elicit_url`) | **완전 내장** | S3·S4에서 지원 클라이언트 대상 관리 화면 열기 유도 검토 (V7) |
+| **MCP Tasks** | `io.modelcontextprotocol/tasks` (`tasks/get`, `tasks/update` 등) | **부분 내장**: `mcp.types`에 메시지 타입과 `mcp.server.extension.Extension` 기반만 존재, 고수준 내장 `Tasks` 모듈은 아직 없음 | S5(`ingest`)·S9(`organize`) 착수 시 최신 `mcp` 2.x 지원 여부 확인 후 채택 또는 `Extension` 위로 얇게 구현 |
+
+* **stateless 2026-07-28 호환 주의 (`확인`, `mcp/server/session.py`):** 2026-07-28 무상태 모드에서는 `initialize`가 선택이라 `client_capabilities`는 `client_params.capabilities`가 아니라 `ctx.client_capabilities`(또는 `client_supports_apps(ctx)`)로 읽어야 한다.
+
+### 11.2 2026 에이전트 메모리 통합·평가 연구
+
+* **SimpleMem** ([arXiv:2601.02553](https://arxiv.org/abs/2601.02553)): 평면 로그 RAG 대신 의미 압축·다중 뷰 색인·의도 기반 적응 검색으로 토큰 소모를 줄이고 정확도를 높인 접근 (`확인`). Gonlith는 S2에서 다중 컬럼 BM25F(`content`/`tags`/`category`)와 공간 요약 프로파일 리소스(`gonlith://profile/{space}`)로 토큰·턴 절감을 먼저 측정한다 (`판단`).
+* **EverMemOS** ([arXiv:2601.02163](https://arxiv.org/abs/2601.02163)): 일화 기억을 주제·사용자 프로필로 통합하는 2단계 구조를 제안 (`확인`). Gonlith의 유휴 시간(Sleep-Time) 정리 배치와 공간 요약 스냅샷 설계(§10)에 참고한다 (`판단`).
+* **LongMemEval-V2** ([arXiv:2605.12493](https://arxiv.org/abs/2605.12493)): 단순 검색을 넘어 동적 지식 갱신·상태 추적·시간 추론이 에이전트 메모리의 핵심 실패 지점임을 강조 (`확인`). S2 반복 하네스와 `as_of` 시점 필터 평가에 반영한다 (`판단`).
+* **기억 세탁(Laundering) 방어:** §2.2의 TMA-NM([2606.24322](https://arxiv.org/abs/2606.24322))·Nous([2606.22030](https://arxiv.org/abs/2606.22030))가 지적하듯, 에이전트가 외부 문서를 읽고 요약해 `source="conversation"`으로 다시 쓰면 단순 출처 판정이 우회된다 (`확인`). 기본 모드에서도 세션 내 `external` 조회 직후 쓰기에 대해 자동 `derived_from` 후보 연결과 비차단 세탁 주의 꼬리표를 남긴다 (`판단`).
+
+### 11.3 2026 한국어 경량 검색 모델과 임베디드 벡터 후보 (S7 실측 대상)
+
+외부 보고 수치는 복사하지 않고, S7 착수 시 Python 3.14 호환성과 로컬 평가셋(Belebele·MIRACL·Ko-StrategyQA·LongMemEval-ko)으로 직접 측정해 결정한다 (확정 D14).
+
+| 구분 | 후보 | 특징·라이선스 (2026 확인) |
+| :--- | :--- | :--- |
+| 한국어 Dense / Late-Interaction | `nlpai-lab/KURE-v2` (154M Late-Interaction, A.X-Encoder 기반), `nlpai-lab/KURE-v3` (한영 MRL), `nlpai-lab/KURE-Sparse` | 고려대 NLP&AI Lab 공개 한국어·한영 검색 라인업 (`github.com/nlpai-lab/KURE`) |
+| 다국어 경량 임베딩 | `Qwen/Qwen3-Embedding-0.6B` | Apache-2.0, 32K 문맥, MRL(32~1024차원), 100+ 언어 |
+| 경량 리랭커 | `nlpai-lab/KURE-Reranker` (base/nano), `Qwen/Qwen3-Reranker-0.6B` | 1단계 RRF 하이브리드 상위 후보 재순위화 비교 대상 |
+| 임베디드 벡터 저장소 | `sqlite-vec` vs `alibaba/zvec` (2026-02 공개, v0.7.0 2026-08, Proxima 기반 인프로세스 벡터 DB) vs 메모리 전수 비교 | 별도 서버 없는 로컬 임베디드 실행, 설치 크기·macOS arm64·cp314 휠·지연 실측 비교 |

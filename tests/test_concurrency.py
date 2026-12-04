@@ -42,3 +42,93 @@ def test_concurrent_processes_append_without_loss(store, home):
     contents = {read_content(state, store, position) for position in state.memories}
     expected = {f"worker {w} memory {i}" for w in range(PROCESSES) for i in range(APPENDS_PER_PROCESS)}
     assert contents == expected
+
+
+def _duplicate_remember_worker(home, barrier, queue, worker):
+    from gonlith.service import MemoryService
+
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=f"dup-{worker}")
+    try:
+        barrier.wait()
+        outcome = service.remember(
+            "동시 중복 저장 시험 문장",
+            category="fact",
+            source="conversation",
+            client=f"client-{worker}",
+        )
+        queue.put(outcome)
+    finally:
+        service.close()
+
+
+def test_concurrent_duplicate_remember_saves_once(home):
+    from gonlith.service import MemoryService
+
+    settings = load_settings(home)
+    seed = MemoryService(home, settings, session="seed")
+    seed.close()
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(PROCESSES)
+    queue = context.Queue()
+    workers = [
+        context.Process(target=_duplicate_remember_worker, args=(home, barrier, queue, worker))
+        for worker in range(PROCESSES)
+    ]
+    for process in workers:
+        process.start()
+    for process in workers:
+        process.join()
+    assert [process.exitcode for process in workers] == [0] * PROCESSES
+    outcomes = [queue.get() for _ in range(PROCESSES)]
+    created = [o for o in outcomes if not o["duplicate"]]
+    assert len(created) == 1
+    assert {o["id"] for o in outcomes} == {created[0]["id"]}
+    store = Store.open(home, settings)
+    state = replay(store)
+    store.close()
+    assert state.ok and len(state.memories) == 1
+
+
+def _forget_worker(home, target_id, barrier, queue, worker):
+    from gonlith.service import MemoryService, ServiceError
+
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=f"forget-{worker}")
+    try:
+        barrier.wait()
+        try:
+            service.forget(target_id, client=f"client-{worker}")
+            queue.put("ok")
+        except ServiceError:
+            queue.put("error")
+    finally:
+        service.close()
+
+
+def test_concurrent_forget_same_memory_never_corrupts_log(home):
+    from gonlith.service import MemoryService
+
+    settings = load_settings(home)
+    seed = MemoryService(home, settings, session="seed")
+    saved = seed.remember("동시 보관 시험", category="fact", source="conversation", client="seed")
+    seed.close()
+    context = multiprocessing.get_context("spawn")
+    barrier = context.Barrier(PROCESSES)
+    queue = context.Queue()
+    workers = [
+        context.Process(target=_forget_worker, args=(home, saved["id"], barrier, queue, worker))
+        for worker in range(PROCESSES)
+    ]
+    for process in workers:
+        process.start()
+    for process in workers:
+        process.join()
+    assert [process.exitcode for process in workers] == [0] * PROCESSES
+    statuses = [queue.get() for _ in range(PROCESSES)]
+    assert statuses.count("ok") == 1
+    assert statuses.count("error") == PROCESSES - 1
+    store = Store.open(home, settings)
+    state = replay(store)
+    store.close()
+    assert state.ok and state.memories[saved["id"]]["status"] == "archived"

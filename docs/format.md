@@ -1,7 +1,7 @@
 # Gonlith 데이터 형식 규격
 
 > 설계 정본: [`docs/design.md`](design.md) §6·§7. 이 문서는 다른 구현이 Gonlith 로그를 바이트 단위로 같게 읽고 검증할 수 있게 하는 규격이다.
-> **상태:** 2차 (S2 범위). `genesis`·`memory`·`archive` 항목, 엄격 판독, 체크포인트를 정의한다. `note`·`document`·`revise`·복구·`delete`·합치기 항목은 각 단계에서 추가한다. **공개 전까지 형식 판 1은 확정되지 않으며, 그 전에 만든 로그는 버린다** (`docs/design.md` §6.7).
+> **상태:** 2차 (S2 범위). `genesis`·`memory`·`archive` 항목, 엄격 판독, 체크포인트를 정의한다. `note`·`document`·`revise`·복구·`delete`·합치기 항목은 각 단계에서 추가한다. **공개 전까지 형식 판 1은 확정되지 않으며, 그 전에 만든 로그는 버린다** (`docs/design.md` §13.3, §16).
 > 규범 용어 MUST/SHOULD는 RFC 2119·8174 뜻으로 쓴다.
 
 ## 1. 로그
@@ -56,7 +56,7 @@
 | 시각 (`timestamp`) | RFC 3339 UTC, 소수점 아래 6자리 고정, `Z` 접미: `YYYY-MM-DDTHH:MM:SS.ffffffZ` |
 | 날짜 또는 시각 (`instant`) | `YYYY-MM-DD` 또는 `timestamp` |
 | 해시 (`hex32`) | SHA-256 결과 32바이트의 소문자 16진수 64자 |
-| 바이트 (`b64`) | RFC 4648 §4 표준 base64, `=` 채움, 정규형(§3.5)만 |
+| 바이트 (`b64`) | RFC 4648 §4 표준 base64, `=` 채움, RFC 4648 §3.5 정규형만 |
 
 ## 3. 항목 종류
 
@@ -126,7 +126,9 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 
 * 각 줄은 `0x0A`로 끝난다.
 * 서명되지 않은 체크포인트는 `gonlith verify`가 출력하는 현재 상태 요약이다.
-* 기본 모드에서 체크포인트는 무결성 경고용 기준점이다(데이터 폴더에 저장, `docs/design.md` §13.2).
+* **기본 모드 체크포인트 파일:** 데이터 폴더의 `storage.checkpoint_file`(기본 `checkpoint.txt`)에 저장한다 (`docs/design.md` §13.2).
+  * **갱신:** 로그 재생 검증이 정상(`ok`)이고 현재 크기가 저장된 체크포인트 크기보다 클 때, 같은 폴더의 임시 파일에 쓰고 `fsync`한 뒤 원자적 교체(`os.replace`)로 갱신한다.
+  * **대조:** 서버 시작·`refresh`·`gonlith verify` 시 기존 체크포인트 파일이 있으면 원점(`origin`) 일치, 현재 `size >= saved_size`, 그리고 `root_at(saved_size) == saved_root`를 대조한다. 어긋나면 꼬리 잘라내기·일관된 재작성·원점 교체로 판정해 무결성 경고를 기록한다.
 * 보호 모드의 서명 승인문은 이 세 줄 뒤에 확장 줄로 동작 목록을 붙인 signed-note로 정의할 예정이다(`docs/protection-mode.md` §6.5).
 
 ## 6. SQLite 저장 (참고 구현)
@@ -137,6 +139,7 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | :--- | :--- | :--- |
 | `log` | `position INTEGER PRIMARY KEY`, `entry BLOB NOT NULL` | `UPDATE`·`DELETE` 거부 트리거 (실수 방지용, 보안 장치 아님) |
 | `contents` | `position INTEGER PRIMARY KEY`, `salt BLOB NOT NULL`, `content BLOB NOT NULL` | 진짜 삭제(S11) 때 행을 지움 |
-| `search_fts` | FTS5 `tokens`, `space UNINDEXED`, rowid = 위치 | 파생 색인. 활성 기억만. 로그 루트가 바뀌었거나 활성 기억과 어긋나면 다시 만듦 |
-| `dedup` | `space`, `norm_hash`, `position` | 완전 중복 확인용 파생 표 (NFKC·대소문자·공백 정규화 해시) |
-| `index_meta` | `key`, `value` | 색인의 토크나이저 이름·로그 루트 |
+| `search_fts` | FTS5 `content_tokens`, `tags_tokens`, `category_tokens`, `space UNINDEXED`, rowid = 위치 | 다중 컬럼 BM25F 파생 색인. 활성 기억만. 로그 루트·스키마·토크나이저가 어긋나면 다시 만듦 |
+| `dedup` | `space`, `norm_hash`, `position` | 완전 중복 확인용 파생 표 (NFKC·대소문자·공백 정규화 해시). `append_memory` 트랜잭션 안에서 원자적으로 중복 확인 |
+| `index_meta` | `key`, `value` | 색인의 토크나이저 이름·스키마 판·로그 크기·로그 루트 |
+| `worker_lease`, `jobs` | S6에서 정의 | SQLite `BEGIN IMMEDIATE` 기반 백그라운드 담당 리스(lease)와 영속 작업 큐 (`docs/design.md` §6) |

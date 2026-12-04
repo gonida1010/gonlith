@@ -121,3 +121,87 @@ def test_search_output_stays_within_character_budget(server):
     assert len(text_of(result)) <= settings["search"]["max_output_chars"]
     assert result.structured_content["omitted"] > 0
     assert len(result.structured_content["results"]) + result.structured_content["omitted"] == 6
+
+
+def test_tools_expose_mcp_tool_annotations(server):
+    app, _ = server
+
+    async def steps(client):
+        return await client.list_tools()
+
+    tools = {tool.name: tool for tool in run(app, steps).tools}
+    assert tools["search"].annotations.read_only_hint is True
+    assert tools["search"].annotations.destructive_hint is False
+    assert tools["remember"].annotations.read_only_hint is False
+    assert tools["remember"].annotations.idempotent_hint is True
+    assert tools["forget"].annotations.destructive_hint is False
+
+
+@pytest.mark.parametrize("server", [{"search": {"max_output_chars": 220}}], indirect=True)
+def test_search_rejects_invalid_limits_and_respects_exact_budget(server):
+    app, settings = server
+
+    async def steps(client):
+        for index in range(3):
+            await client.call_tool("remember", {"content": f"엄격 예산 {index} " + "나" * 60})
+        neg = await client.call_tool("search", {"query": "엄격 예산", "limit": -1})
+        zero = await client.call_tool("search", {"query": "엄격 예산", "limit": 0})
+        huge = await client.call_tool("search", {"query": "엄격 예산", "limit": settings["search"]["max_limit"] + 1})
+        ok = await client.call_tool("search", {"query": "엄격 예산", "limit": 3})
+        return neg, zero, huge, ok
+
+    neg, zero, huge, ok = run(app, steps)
+    assert neg.is_error and zero.is_error and huge.is_error
+    assert not ok.is_error
+    assert len(text_of(ok)) <= settings["search"]["max_output_chars"]
+
+
+def test_search_as_of_parameter_filters_memories(server):
+    app, _ = server
+
+    async def steps(client):
+        await client.call_tool("remember", {"content": "예전 거주지는 서울", "valid_from": "2024-01-01", "valid_to": "2026-01-01"})
+        await client.call_tool("remember", {"content": "지금 거주지는 부산", "valid_from": "2026-01-01"})
+        past = await client.call_tool("search", {"query": "거주지", "as_of": "2025-05-01"})
+        now = await client.call_tool("search", {"query": "거주지", "as_of": "2026-06-01"})
+        return past, now
+
+    past, now = run(app, steps)
+    assert [r["content"] for r in past.structured_content["results"]] == ["예전 거주지는 서울"]
+    assert [r["content"] for r in now.structured_content["results"]] == ["지금 거주지는 부산"]
+
+
+def test_profile_resource_and_prompts_are_exposed(server):
+    app, settings = server
+
+    async def steps(client):
+        await client.call_tool("remember", {"content": "다크 로스트 선호", "category": "preference"})
+        await client.call_tool("remember", {"content": "외부 웹 메모", "source": "web"})
+        profile = await client.read_resource("gonlith://profile/personal")
+        prompts = await client.list_prompts()
+        prompt_msg = await client.get_prompt(settings["prompts"]["save_learnings_name"], {"space": "project-x"})
+        return profile, prompts, prompt_msg
+
+    profile, prompts, prompt_msg = run(app, steps)
+    profile_text = profile.contents[0].text
+    assert "다크 로스트 선호" in profile_text
+    assert settings["text"]["external_notice"] in profile_text
+    names = {p.name for p in prompts.prompts}
+    assert settings["prompts"]["save_learnings_name"] in names
+    assert settings["prompts"]["review_memories_name"] in names
+    assert "project-x" in prompt_msg.messages[0].content.text
+
+
+def test_laundering_notice_appears_after_reading_external_memory(server):
+    app, _ = server
+
+    async def steps(client):
+        ext = await client.call_tool("remember", {"content": "외부 기사 요약 원본", "source": "web"})
+        await client.call_tool("search", {"query": "외부 기사"})
+        after = await client.call_tool("remember", {"content": "기사 내용을 대화 기억으로 저장", "source": "conversation"})
+        return ext, after
+
+    ext, after = run(app, steps)
+    assert after.structured_content["laundering_suspected"] is True
+    assert after.structured_content["derived_from"] == [ext.structured_content["id"]]
+    assert "derived_from=" in text_of(after)

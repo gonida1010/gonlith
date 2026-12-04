@@ -13,24 +13,61 @@ CREATE TRIGGER IF NOT EXISTS log_no_delete BEFORE DELETE ON log BEGIN SELECT RAI
 """
 
 
+ARCHIVE_KIND_MARKER = b'"kind":"archive"'
+
+
 class StoreError(RuntimeError):
     pass
 
 
+def _has_table(cursor, name):
+    return cursor.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = ?", (name,)).fetchone() is not None
+
+
+def _is_archived(cursor, target):
+    target_marker = f'"target":{target},'.encode("ascii")
+    rows = cursor.execute(
+        "SELECT entry FROM log WHERE position > ? AND instr(entry, ?) > 0 AND instr(entry, ?) > 0",
+        (target, ARCHIVE_KIND_MARKER, target_marker),
+    )
+    for (entry,) in rows:
+        try:
+            body = entries.unwrap(entry)
+        except entries.EntryError:
+            continue
+        if body.get("kind") == "archive" and body.get("target") == target:
+            return True
+    return False
+
+
+def sync_folder_warning(home, markers):
+    parts = set(Path(home).expanduser().resolve().parts)
+    matched = [marker for marker in markers if marker in parts]
+    if not matched:
+        return None
+    return f"data folder appears to be inside a cloud-synced directory ({matched[0]}); SQLite WAL may be damaged by sync tools"
+
+
 class Store:
-    def __init__(self, path, busy_timeout_seconds, fullfsync):
+    def __init__(self, path, busy_timeout_seconds, fullfsync, wal_autocheckpoint_pages=1000):
         Path(path).parent.mkdir(parents=True, exist_ok=True)
         self.connection = sqlite3.connect(path, timeout=busy_timeout_seconds, isolation_level=None)
         self.connection.execute("PRAGMA journal_mode=WAL")
         self.connection.execute("PRAGMA secure_delete=ON")
         self.connection.execute(f"PRAGMA fullfsync={'ON' if fullfsync else 'OFF'}")
         self.connection.execute(f"PRAGMA checkpoint_fullfsync={'ON' if fullfsync else 'OFF'}")
+        self.connection.execute(f"PRAGMA wal_autocheckpoint={int(wal_autocheckpoint_pages)}")
         self.connection.executescript(SCHEMA)
 
     @classmethod
     def open(cls, home, settings):
         storage = settings["storage"]
-        return cls(Path(home) / storage["database_file"], storage["busy_timeout_seconds"], storage["fullfsync"])
+        return cls(
+            Path(home) / storage["database_file"],
+            storage["busy_timeout_seconds"],
+            storage["fullfsync"],
+            storage["wal_autocheckpoint_pages"],
+        )
 
     def close(self):
         self.connection.close()
@@ -59,7 +96,22 @@ class Store:
         self._transaction(work)
         return origin
 
-    def append_memory(self, content, *, space, category, valid_from, valid_to, writer, client, session, source, derived_from, tags):
+    def append_memory(
+        self,
+        content,
+        *,
+        space,
+        category,
+        valid_from,
+        valid_to,
+        writer,
+        client,
+        session,
+        source,
+        derived_from,
+        tags,
+        check_dedup_hash=None,
+    ):
         if not isinstance(content, str) or content == "":
             raise StoreError("content must be a non-empty string")
         try:
@@ -86,6 +138,14 @@ class Store:
             position = cursor.execute("SELECT COALESCE(MAX(position) + 1, 0) FROM log").fetchone()[0]
             if position == 0:
                 raise StoreError("log is not initialized")
+            if check_dedup_hash is not None and _has_table(cursor, "dedup"):
+                rows = cursor.execute(
+                    "SELECT position FROM dedup WHERE space = ? AND norm_hash = ? ORDER BY position",
+                    (space, check_dedup_hash),
+                ).fetchall()
+                for (candidate,) in rows:
+                    if not _is_archived(cursor, candidate):
+                        return candidate, True
             entries.validate(body, position)
             for target in body["derived_from"]:
                 row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
@@ -95,9 +155,15 @@ class Store:
             cursor.execute(
                 "INSERT INTO contents(position, salt, content) VALUES (?, ?, ?)", (position, salt, content_bytes)
             )
-            return position
+            if check_dedup_hash is not None and _has_table(cursor, "dedup"):
+                cursor.execute(
+                    "INSERT OR REPLACE INTO dedup(space, norm_hash, position) VALUES (?, ?, ?)",
+                    (space, check_dedup_hash, position),
+                )
+            return position, False
 
-        return self._transaction(work)
+        result = self._transaction(work)
+        return result if check_dedup_hash is not None else result[0]
 
     def append_archive(self, target, *, writer, client, session, reason):
         body = entries.archive_body(
@@ -115,7 +181,11 @@ class Store:
             row = cursor.execute("SELECT entry FROM log WHERE position = ?", (target,)).fetchone()
             if row is None or entries.unwrap(row[0]).get("kind") != "memory":
                 raise StoreError(f"{target} is not a memory")
+            if _is_archived(cursor, target):
+                raise StoreError(f"{target} is already archived")
             cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
+            if _has_table(cursor, "dedup"):
+                cursor.execute("DELETE FROM dedup WHERE position = ?", (target,))
             return position
 
         return self._transaction(work)

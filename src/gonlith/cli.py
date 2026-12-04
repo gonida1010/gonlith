@@ -7,8 +7,8 @@ import uuid
 import typer
 
 from gonlith.config import SPACE_ENV, data_home, load_settings
-from gonlith.store import Store, StoreError
-from gonlith.verify import replay
+from gonlith.store import Store, StoreError, sync_folder_warning
+from gonlith.verify import replay, verify_with_checkpoint
 
 app = typer.Typer(no_args_is_help=True, add_completion=False)
 
@@ -50,11 +50,15 @@ def init():
 @app.command()
 def verify(as_json: bool = typer.Option(False, "--json", help="Print the result as JSON.")):
     """Replay the whole log and report integrity problems."""
-    store = _open_store()
+    home = data_home()
+    settings = load_settings(home)
+    store = Store.open(home, settings)
     try:
-        state = replay(store)
+        state = verify_with_checkpoint(replay(store), home / settings["storage"]["checkpoint_file"])
     finally:
         store.close()
+    sync_warning = sync_folder_warning(home, settings["storage"]["sync_folder_markers"])
+    warnings = [sync_warning] if sync_warning else []
     result = {
         "ok": state.ok,
         "size": state.size,
@@ -62,6 +66,7 @@ def verify(as_json: bool = typer.Option(False, "--json", help="Print the result 
         "broken": sorted(p for p, m in state.memories.items() if m["integrity"] != "ok"),
         "first_bad_position": state.first_bad_position,
         "problems": [{"position": p.position, "reason": p.reason} for p in state.problems],
+        "warnings": warnings,
         "checkpoint": state.checkpoint() if state.origin else None,
     }
     if as_json:
@@ -70,6 +75,8 @@ def verify(as_json: bool = typer.Option(False, "--json", help="Print the result 
     else:
         typer.echo("OK" if state.ok else "PROBLEMS FOUND")
         typer.echo(f"entries: {result['size']}  memories: {result['memories']}  broken: {len(result['broken'])}")
+        for warning in warnings:
+            typer.echo(f"  warning: {warning}")
         for problem in result["problems"]:
             typer.echo(f"  position {problem['position']}: {problem['reason']}")
         if result["checkpoint"]:

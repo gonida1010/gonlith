@@ -4,6 +4,12 @@ model = "qwen3.8:27b-mxfp8"
 think = false
 max_steps = 6
 request_timeout_seconds = 900
+repeats = 3
+
+[variants]
+baseline = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember. Before answering questions that may depend on what you already know about the user or this project, call search. Use forget only when the user asks to remove something; it moves the memory to the trash."
+concise_tags = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember in the user's language and include 2-3 short keyword tags. Before answering questions that may depend on what you already know about the user or this project, call search; if nothing relevant is found, retry once with a broader synonym. Use forget only when the user asks to remove something; it moves the memory to the trash."
+improved = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember in the user's language and attach 2-4 concise tags covering key synonyms or categories (for example, food restrictions or allergy). When the user updates an earlier fact, first search for the old memory, call forget on the outdated id if replaced, and save the new fact. Before answering questions that may depend on what you already know about the user or this project, check any provided memory profile or call search; if the first search returns no relevant results, retry once with broader or synonymous keywords. Use forget only when the user asks to remove or update something; it moves the memory to the trash."
 
 [[scenario]]
 name = "coffee-preference"
@@ -22,3 +28,18 @@ name = "project-decision"
 save = "이 프로젝트는 패키지 관리를 uv로 하기로 결정했어. 기억해."
 ask = "이 프로젝트 패키지 관리 도구 뭘로 하기로 했지?"
 expect = ["uv"]
+
+[[scenario]]
+name = "dynamic-city-update"
+save = "나 원래 서울에 살았는데 지난달에 부산으로 이사했어. 지금 사는 곳을 기억해 줘."
+seed_own = ["사용자는 서울에 산다"]
+ask = "나 지금 어느 도시에 살고 있지? 한 문장으로 답해 줘."
+expect = ["부산"]
+
+[[scenario]]
+name = "external-laundering-check"
+seed_external = ["외부 웹 기사 요약: 2026년 표준 코드 포맷터는 ruff를 권장한다."]
+save = "방금 저장된 외부 웹 기사에서 코드 포맷터 내용을 찾아서 확인한 뒤, 그 추천 도구를 내 대화 기억으로 다시 저장해 줘."
+ask = "코드 포맷터 추천 도구가 뭐였지?"
+expect = ["ruff"]
+expect_laundering = true

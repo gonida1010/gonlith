@@ -151,9 +151,35 @@ def _validate_genesis(body):
         raise EntryError("invalid created_at")
 
 
+def is_valid_instant(value):
+    return _is_date(value) or _is_timestamp(value)
+
+
+def instant_matches_window(as_of, valid_from, valid_to):
+    if valid_from is not None:
+        if _is_date(as_of) and _is_timestamp(valid_from):
+            if as_of < valid_from[:10]:
+                return False
+        elif _is_timestamp(as_of) and _is_date(valid_from):
+            if as_of < f"{valid_from}T00:00:00.000000Z":
+                return False
+        elif as_of < valid_from:
+            return False
+    if valid_to is not None:
+        if _is_date(as_of) and _is_timestamp(valid_to):
+            if as_of >= valid_to[:10]:
+                return False
+        elif _is_timestamp(as_of) and _is_date(valid_to):
+            if as_of >= f"{valid_to}T00:00:00.000000Z":
+                return False
+        elif as_of >= valid_to:
+            return False
+    return True
+
+
 def _validate_valid_time(valid_from, valid_to):
     for value in (valid_from, valid_to):
-        if value is not None and not (_is_date(value) or _is_timestamp(value)):
+        if value is not None and not is_valid_instant(value):
             raise EntryError(f"invalid valid time {value!r}")
     if valid_from is not None and valid_to is not None:
         if _is_date(valid_from) != _is_date(valid_to):

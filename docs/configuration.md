@@ -1,19 +1,30 @@
 # Gonlith 설정값과 출처
 
-> 설계 정본: [`docs/design.md`](design.md) §8.8 — 출처 없는 상수는 두지 않는다. 기본값은 `src/gonlith/defaults.toml`, 사용자 덮어쓰기는 데이터 폴더의 `config.toml`이다.
+> 설계 정본: [`docs/design.md`](design.md) §5 #6 — 출처 없는 상수는 두지 않는다. 기본값은 `src/gonlith/defaults.toml`, 사용자 덮어쓰기는 데이터 폴더의 `config.toml`이다.
 > 보호 모드(선택)의 키·권한은 설정 파일이 아니라 서명된 로그에 둔다 (`docs/protection-mode.md` §6.8).
 
 | 키 | 기본값 | 출처·근거 | 재검토 |
 | :--- | :--- | :--- | :--- |
 | `storage.database_file` | `gonlith.db` | 이름일 뿐 동작에 영향 없음 | — |
+| `storage.checkpoint_file` | `checkpoint.txt` | 기본 모드 무결성 대조용 체크포인트 파일 (`docs/format.md` §5, `docs/design.md` §13.2) | — |
 | `storage.busy_timeout_seconds` | `5.0` | Python `sqlite3.connect`의 문서화된 기본 `timeout` 값 ([docs.python.org](https://docs.python.org/3/library/sqlite3.html#sqlite3.connect)) | 확인: 16개 프로세스 동시 쓰기 최대 대기 302.9 ms로 여유 충분 (`docs/measurements/s1-record-layer.md` §4) |
 | `storage.fullfsync` | `true` | 켜면 저장 p50 3.9 ms, 끄면 0.09 ms. macOS `fsync`는 드라이브 캐시를 비우지 않아 전원 차단 시 마지막 저장이 사라질 수 있음 (`docs/measurements/s2-mcp-core.md` §2) | — |
+| `storage.wal_autocheckpoint_pages` | `1000` | SQLite 문서 기본값([sqlite.org/pragma.html#pragma_wal_autocheckpoint](https://www.sqlite.org/pragma.html#pragma_wal_autocheckpoint)). WAL 무한 증가 방지 | S6 장기 실행 관찰 |
+| `storage.backup_keep_count` | `5` | `VACUUM INTO` 자동 스냅샷 보관 세대 수 (S6 적용, 디스크 사용량 제한) | S6 |
+| `storage.sync_folder_markers` | 5종 (`Mobile Documents`, `CloudStorage`, `Dropbox`, `OneDrive`, `Google Drive`) | 클라우드 동기화 폴더 내 SQLite WAL 손상 경고 판별용 경로 표식 (`docs/design.md` §6) | OS별 경로 추가 시 |
 | `spaces.personal` | `personal` | 개인 공간 이름. 검색은 기본적으로 현재 공간 + 이 공간 (`docs/design.md` §11.2) | — |
 | `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | S7 임베딩과 비교 |
 | `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 긴 응답은 `max_output_chars`가 막음 | S7 재측정 |
+| `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |
 | `search.max_output_chars` | `50000` | Claude Code는 텍스트 결과가 5만 자를 넘으면 대화 대신 파일로 뺀다 ([MCP 출력 제한](https://code.claude.com/docs/en/mcp-servers), 2026-11-21 확인) | 다른 클라이언트 제한 확인 시 (V4) |
+| `search.bm25_weights` | `[1.0, 1.5, 0.5]` | FTS5 BM25F 컬럼 가중치(`content`, `tags`, `category`). 명시 태그는 본문보다 높게, 분류는 보조 가중치로 시작 (`docs/design.md` §9) | S2·S7 평가셋 측정으로 조정 |
+| `limits.max_content_chars` | `50000` | `search.max_output_chars`와 동일 상한. 단일 기억이 출력 예산 전체를 차지하거나 비정상 대용량 주입을 막음 (`docs/design.md` §14.2) | S5 문서 본문과 별도 구분 |
+| `limits.max_writes_per_session` | `100` | 세션당 AI 자동 저장 상한 (`docs/design.md` §14.2). 정상 대화 저장 여유를 두면서 반복 폭주·대량 주입 차단 | 실사용·하네스 관찰 |
+| `limits.max_writes_per_hour` | `300` | 시간당 AI 자동 저장 상한 (`docs/design.md` §14.2). 다중 세션 반복 주입 차단 | 실사용·하네스 관찰 |
+| `profile.max_memories_per_category` | `5` | `gonlith://profile/{space}` 분류별 표시 기억 수 상한. 세션 시작 컨텍스트 과다 점유 방지 (`docs/design.md` §11.1) | S2 반복 하네스 토큰 절감 측정 |
+| `profile.max_output_chars` | `8000` | `gonlith://profile/{space}` 전체 글자 수 상한 (출력 예산의 약 1/6, 2~3천 토큰 수준 유지) | S2 반복 하네스 측정 |
 | `memory.default_category`, `memory.categories` | `fact`, 7종 | `docs/design.md` §7.2 분류 목록 | — |
 | `memory.default_source` | `conversation` | AI가 `source`를 생략하는 가장 흔한 경우는 대화 중 저장 | — |
-| `server.*` | 안내문·도구 설명 | 코드에 넣지 않는 문구 (AGENTS.md 하드코딩 금지) | 클라이언트 시험 결과로 다듬음 |
-| `text.external_open`, `text.external_close`, `text.external_notice`, `text.omitted_notice` | 구획 문구 | `docs/design.md` §14.2 | — |
+| `server.*`, `prompts.*` | 안내문·도구 설명·프롬프트 문구 | 코드에 넣지 않는 문구 (AGENTS.md 하드코딩 금지) | 클라이언트·하네스 시험 결과로 다듬음 |
+| `text.external_open`, `text.external_close`, `text.external_notice`, `text.omitted_notice`, `text.laundering_notice` | 구획·생략·세탁 주의 문구 | `docs/design.md` §14.2 | — |
 | `text.nonce_bytes` | `8` | 구획 경계는 응답마다 새로 뽑는 64비트 난수다. 기억을 쓸 때는 경계를 알 수 없으므로 내용에 닫는 경계를 미리 넣어 탈출할 확률은 2⁻⁶⁴ | — |

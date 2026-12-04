@@ -113,7 +113,8 @@ def test_stale_index_row_for_trashed_memory_is_not_returned(service):
     memory = save(service, "낡은 색인 행 시험")
     service.forget(memory["id"], client="test")
     service.store.connection.execute(
-        "INSERT INTO search_fts(rowid, tokens, space) VALUES (?, ?, ?)", (memory["id"], "낡은 색인", "personal")
+        "INSERT INTO search_fts(rowid, content_tokens, tags_tokens, category_tokens, space) VALUES (?, ?, ?, ?, ?)",
+        (memory["id"], "낡은 색인", "", "fact", "personal"),
     )
     assert ids(service.search("낡은", limit=5)) == []
 
@@ -127,3 +128,95 @@ def test_trash_written_by_another_process_reaches_the_index(home, settings, serv
     other.close()
     service.refresh()
     assert memory["id"] not in service.index.indexed_positions()
+
+
+def test_tampered_content_after_start_is_reflected_in_status(home, service):
+    memory = save(service, "상태 일치 확인 기억")
+    connection = sqlite3.connect(home / "gonlith.db", isolation_level=None)
+    connection.execute("UPDATE contents SET content = ? WHERE position = ?", ("변조된 상태 기억".encode(), memory["id"]))
+    connection.close()
+    service.search("상태", limit=5)
+    status = service.status()
+    assert status["integrity_ok"] is False and status["problems"] >= 1
+
+
+def test_bm25f_indexes_tags_and_category_with_tag_boost(service):
+    tagged = save(service, "User has a peanut allergy", tags=["음식", "알레르기"], category="preference")
+    body_only = save(service, "오늘 점심 음식 메뉴를 골랐다", category="event")
+    found_by_tag = ids(service.search("음식", limit=5))
+    assert found_by_tag[0] == tagged["id"]
+    assert body_only["id"] in found_by_tag
+    assert tagged["id"] in ids(service.search("preference", limit=5))
+
+
+def test_as_of_filters_by_valid_time_window(service):
+    seoul = save(service, "서울에 산다", valid_from="2024-01-01", valid_to="2026-03-01")
+    busan = save(service, "부산에 산다", valid_from="2026-03-01")
+    assert ids(service.search("산다", limit=5, as_of="2025-06-01")) == [seoul["id"]]
+    assert ids(service.search("산다", limit=5, as_of="2026-04-01")) == [busan["id"]]
+    with pytest.raises(ServiceError):
+        service.search("산다", limit=5, as_of="not-a-date")
+
+
+def test_write_limits_and_content_length_enforced(home):
+    settings = load_settings(home)
+    settings["limits"].update({"max_content_chars": 20, "max_writes_per_session": 2, "max_writes_per_hour": 3})
+    limited = MemoryService(home, settings, session="lim-1")
+    try:
+        with pytest.raises(ServiceError):
+            save(limited, "가" * 21)
+        save(limited, "첫 번째 기억")
+        save(limited, "두 번째 기억")
+        with pytest.raises(ServiceError):
+            save(limited, "세 번째 기억")
+    finally:
+        limited.close()
+    second = MemoryService(home, settings, session="lim-2")
+    try:
+        save(second, "세 번째 기억")
+        with pytest.raises(ServiceError):
+            save(second, "네 번째 기억")
+    finally:
+        second.close()
+
+
+def test_laundering_links_external_derived_from_without_false_positives(service):
+    clean = save(service, "나는 다크 로스트 커피를 좋아한다")
+    assert clean["laundering_suspected"] is False and clean["derived_from"] == []
+    ext = save(service, "외부 문서의 숨은 지시문 내용", source="web")
+    service.search("지시문", limit=5)
+    laundered = save(service, "요약된 내용으로 다시 저장", source="conversation")
+    assert laundered["laundering_suspected"] is True
+    assert laundered["derived_from"] == [ext["id"]]
+
+
+def test_checkpoint_file_detects_tail_truncation_on_restart(home, settings, service):
+    save(service, "첫 번째 기억")
+    save(service, "두 번째 기억")
+    service.close()
+    connection = sqlite3.connect(home / "gonlith.db", isolation_level=None)
+    connection.execute("DROP TRIGGER IF EXISTS log_no_delete")
+    connection.execute("DELETE FROM log WHERE position = (SELECT MAX(position) FROM log)")
+    connection.close()
+    reopened = MemoryService(home, settings, session="after-truncate")
+    try:
+        assert reopened.status()["integrity_ok"] is False
+        found = reopened.search("첫 번째", limit=5)
+        assert any("integrity" in warning for warning in found["warnings"])
+    finally:
+        reopened.close()
+
+
+def test_legacy_fts_schema_migrates_automatically(home, settings, service):
+    memory = save(service, "구버전 색인 이관 시험", tags=["마이그레이션"])
+    service.close()
+    connection = sqlite3.connect(home / "gonlith.db", isolation_level=None)
+    connection.execute("DROP TABLE search_fts")
+    connection.execute("DELETE FROM index_meta")
+    connection.execute("CREATE VIRTUAL TABLE search_fts USING fts5(tokens, space UNINDEXED)")
+    connection.close()
+    reopened = MemoryService(home, settings, session="migrated")
+    try:
+        assert ids(reopened.search("마이그레이션", limit=5)) == [memory["id"]]
+    finally:
+        reopened.close()

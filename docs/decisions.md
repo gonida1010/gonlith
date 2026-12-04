@@ -23,6 +23,7 @@
 | V11 | `pypdf`·`markitdown`의 한국어 PDF 추출 품질 (띄어쓰기·순서) | 공개 한국어 PDF 묶음으로 측정 | S5 |
 | V12 | 로컬 모델(Ollama, OpenAI 호환)이 정리 판단을 정해진 형식으로 안정적으로 돌려주는지 | 측정 | S9 |
 | V13 | MCP 프롬프트가 클라이언트에서 슬래시 명령으로 보이는지 | 클라이언트별 시험 | S2 |
+| V14 | 주요 클라이언트(Claude Desktop·Claude Code·Cursor·VS Code·Gemini CLI)의 `ToolAnnotations`·MCP Apps(`ui://`)·MCP Tasks 실제 지원 범위 | 클라이언트별 시험 및 공식 문서 | S2~S5 |
 
 ## 확정
 
@@ -60,3 +61,5 @@
 | 2026-11-21 | 외부 평가셋은 평가에만 쓰고 저장소에 넣지 않는다. 목록은 `eval/datasets.toml` | `docs/research.md` §9 |
 | 2026-11-21 | **D12** 음성 수집 첫 릴리스: 대본·대화 내보내기 가져오기(.txt·.srt·.vtt·AI 대화 내보내기)는 포함. 녹음 파일 음성 인식은 선택 설치(`gonlith[voice]`)로 포함하되 한국어 CER 측정(FLEURS·MagicHub)을 통과할 때만 | 사용자 결정, `docs/design.md` §8.5, §16 |
 | 2026-11-21 | `remember`의 `category`·`source`는 설정 목록 기반 enum으로 도구 스키마에 노출 (로컬 모델 도구 오류 5→0) | `docs/measurements/s2-mcp-core.md` §4 |
+| 2026-12-03 | **D13** S3 관리 화면: 빌드 없는 정적 HTML·JS를 공용 자산으로 설계해 localhost 웹 화면과 MCP Apps(`io.modelcontextprotocol/ui`, `ui://`)를 동시 제공. 미지원 클라이언트는 텍스트 + localhost 자동 폴백 | 사용자 결정, `docs/design.md` §12.1, `docs/research.md` §11.1 |
+| 2026-12-03 | **D14** S7 한국어 검색 후보군: `fastembed`·`model2vec`·`sqlite-vec`에 더해 `KURE-v2`·`KURE-v3`·`KURE-Reranker`·`Qwen3-Embedding/Reranker-0.6B`·`zvec`을 측정 후보에 포함 (S7 착수 시 Python 3.14 호환 확인 후 실측) | 사용자 결정, `docs/design.md` §9, `docs/research.md` §11.3 |

@@ -1,6 +1,10 @@
 # 로그를 처음부터 재생해 엄격 판독·연속 위치·Merkle 루트·내용 해시를 검증하고 기억별 검증 상태를 만드는 재생기 (docs/design.md §7.2)
 import base64
+import binascii
+import os
+import tempfile
 from dataclasses import dataclass, field
+from pathlib import Path
 
 from gonlith import entries
 from gonlith.merkle import Frontier, leaf_hash
@@ -21,6 +25,7 @@ class VerifiedLog:
     archives: dict = field(default_factory=dict)
     problems: list = field(default_factory=list)
     first_bad_position: int | None = None
+    _roots_cache: dict = field(default_factory=dict)
 
     @property
     def size(self):
@@ -31,15 +36,26 @@ class VerifiedLog:
         return not self.problems
 
     def root(self):
-        return self.frontier.root()
+        cached = self._roots_cache.get(self.size)
+        if cached is None:
+            cached = self.frontier.root()
+            self._roots_cache[self.size] = cached
+        return cached
 
     def root_at(self, size):
         if not 0 <= size <= self.size:
             raise ValueError(f"size {size} outside 0..{self.size}")
+        if size == self.size:
+            return self.root()
+        cached = self._roots_cache.get(size)
+        if cached is not None:
+            return cached
         prefix = Frontier()
         for digest in self.leaf_hashes[:size]:
             prefix.append(digest)
-        return prefix.root()
+        digest = prefix.root()
+        self._roots_cache[size] = digest
+        return digest
 
     def checkpoint(self):
         return checkpoint_text(self.origin, self.size, self.root())
@@ -47,6 +63,86 @@ class VerifiedLog:
 
 def checkpoint_text(origin, size, root):
     return f"{origin}\n{size}\n{base64.b64encode(root).decode('ascii')}\n"
+
+
+def parse_checkpoint(text):
+    if not isinstance(text, str) or not text.endswith("\n"):
+        raise ValueError("checkpoint must end with newline")
+    lines = text.splitlines()
+    if len(lines) != 3:
+        raise ValueError("checkpoint must have exactly 3 lines")
+    origin, size_text, root_b64 = lines
+    if not origin or not size_text.isdigit() or (len(size_text) > 1 and size_text.startswith("0")):
+        raise ValueError("invalid checkpoint origin or size")
+    try:
+        root = base64.b64decode(root_b64.encode("ascii"), validate=True)
+    except (UnicodeEncodeError, binascii.Error) as error:
+        raise ValueError("invalid checkpoint root encoding") from error
+    if len(root) != 32 or base64.b64encode(root).decode("ascii") != root_b64:
+        raise ValueError("checkpoint root must be canonical 32-byte base64")
+    return origin, int(size_text), root
+
+
+def load_checkpoint(path):
+    target = Path(path)
+    if not target.is_file():
+        return None
+    return parse_checkpoint(target.read_text(encoding="utf-8"))
+
+
+def save_checkpoint(path, state):
+    if not state.origin:
+        return
+    target = Path(path)
+    target.parent.mkdir(parents=True, exist_ok=True)
+    payload = state.checkpoint().encode("utf-8")
+    fd, tmp_name = tempfile.mkstemp(prefix=".checkpoint-", dir=target.parent)
+    try:
+        with os.fdopen(fd, "wb") as handle:
+            handle.write(payload)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(tmp_name, target)
+    except BaseException:
+        if os.path.exists(tmp_name):
+            os.unlink(tmp_name)
+        raise
+
+
+def check_checkpoint(state, path):
+    try:
+        saved = load_checkpoint(path)
+    except (OSError, ValueError) as error:
+        return [Problem(0, f"checkpoint file is invalid: {error}")]
+    if saved is None:
+        return []
+    saved_origin, saved_size, saved_root = saved
+    if state.origin != saved_origin:
+        return [Problem(0, "checkpoint origin mismatch: store may have been replaced")]
+    if state.size < saved_size:
+        return [Problem(state.size, f"checkpoint rollback or truncation detected: size {state.size} < saved {saved_size}")]
+    if state.root_at(saved_size) != saved_root:
+        return [Problem(saved_size, f"checkpoint root mismatch at size {saved_size}: log was rewritten")]
+    return []
+
+
+def verify_with_checkpoint(state, path):
+    existing = {(problem.position, problem.reason) for problem in state.problems}
+    for problem in check_checkpoint(state, path):
+        if (problem.position, problem.reason) not in existing:
+            state.problems.append(problem)
+    return state
+
+
+def sync_checkpoint(path, state):
+    if not state.ok or not state.origin:
+        return
+    try:
+        saved = load_checkpoint(path)
+    except (OSError, ValueError):
+        return
+    if saved is None or (saved[0] == state.origin and state.size > saved[1]):
+        save_checkpoint(path, state)
 
 
 def _fail(state, position, reason):
@@ -128,5 +224,6 @@ def read_content(state, store, position):
     row = store.content_at(position)
     if row is None or entries.content_hash(row[0], row[1]) != memory["content_hash"]:
         memory["integrity"] = "broken"
+        state.problems.append(Problem(position, "content missing or hash mismatch"))
         return None
     return row[1].decode("utf-8")

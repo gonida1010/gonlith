@@ -258,13 +258,60 @@ def test_cli_init_and_verify(home):
     assert broken.exit_code == 1 and "PROBLEMS FOUND" in broken.stdout
 
 
-def test_archiving_the_same_memory_twice_is_a_structural_problem(store):
+def test_archiving_the_same_memory_twice_is_a_structural_problem(home, store):
     memory = remember(store, "두 번 버리기")
-    store.append_archive(memory, writer="agent", client="t", session="s", reason=None)
-    second = store.append_archive(memory, writer="agent", client="t", session="s", reason=None)
+    first = store.append_archive(memory, writer="agent", client="t", session="s", reason=None)
+    duplicate = entries.archive_body(
+        target=memory,
+        recorded_at=entries.now_timestamp(),
+        writer="agent",
+        client="t",
+        session="s",
+        reason=None,
+    )
+    second = first + 1
+    connection = raw_connection(home)
+    connection.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (second, entries.wrap(duplicate)))
+    connection.close()
     state = replay(store)
     assert state.first_bad_position == second
     assert state.memories[memory]["status"] == "archived"
+
+
+def test_store_rejects_archiving_already_archived_memory(store):
+    memory = remember(store, "중복 보관 방지")
+    store.append_archive(memory, writer="agent", client="t", session="s", reason=None)
+    with pytest.raises(StoreError):
+        store.append_archive(memory, writer="agent", client="t", session="s", reason=None)
+    assert replay(store).ok
+
+
+def test_read_content_tampering_records_problem_and_breaks_state_ok(home, store):
+    state = filled(store)
+    assert state.ok
+    connection = raw_connection(home)
+    tamper_content_edit(connection)
+    connection.close()
+    assert read_content(state, store, 2) is None
+    assert not state.ok
+    assert any(problem.position == 2 for problem in state.problems)
+
+
+@pytest.mark.parametrize("tamper", [tamper_truncate, tamper_reorder_with_contents], ids=lambda fn: fn.__name__)
+def test_checkpoint_detects_truncation_and_consistent_rewrite(home, store, tamper):
+    from gonlith.verify import save_checkpoint, verify_with_checkpoint
+
+    trusted = filled(store)
+    checkpoint_path = home / "checkpoint.txt"
+    save_checkpoint(checkpoint_path, trusted)
+    connection = raw_connection(home)
+    tamper(home, connection)
+    connection.close()
+    checked = verify_with_checkpoint(replay(store), checkpoint_path)
+    assert not checked.ok
+    runner = CliRunner()
+    cli_result = runner.invoke(app, ["verify"])
+    assert cli_result.exit_code == 1 and "PROBLEMS FOUND" in cli_result.stdout
 
 
 def test_archive_with_invalid_fields_is_rejected_before_writing(store):
