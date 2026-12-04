@@ -16,14 +16,14 @@
 | :--- | :--- | :--- | :--- |
 | V2 | 공식 `mcp` SDK 2.x의 Streamable HTTP에서 클라이언트 접속 토큰으로 세션을 구분할 수 있음 | SDK 코드·시험 | S2 |
 | V3 | ~~여러 프로세스 동시 쓰기에서 유실·순서 문제 없음~~ **확인 (2026-11-20, 16프로세스 유실 0)** | `docs/measurements/s1-record-layer.md` §4 | S1 |
-| V4 | 클라이언트별 MCP 설정 파일 위치·형식, 구조화 출력·리소스·instructions 지원 (Claude Code·Claude Desktop·Cursor·VS Code·Gemini CLI·LM Studio) | 각 공식 문서, 확인 날짜 기록 | S2·S4 |
+| V4 | ~~클라이언트별 MCP 설정 파일 위치·형식, 구조화 출력·리소스·instructions 지원~~ **확인 (2026-12-04, 6개 클라이언트 공식 경로·형식 `src/gonlith/clients.toml`·`docs/research.md` §12 반영)** | `docs/research.md` §12, `src/gonlith/clients.toml` | S2·S4 |
 | V5 | Claude Desktop 확장 묶음(MCPB) 형식이 현재 유지됨 | 공식 저장소 | 릴리스 체크리스트 |
 | V7 | MCP 요청 단계 URL 모드(elicitation)로 관리 화면 열기를 제안할 수 있는 클라이언트 | 규격 + 클라이언트 문서 | S3 |
 | V10 | ~~macOS 커밋 내구성 비용~~ **확인 (2026-11-21): 켜면 p50 3.9 ms → 기본 켬** | `docs/measurements/s2-mcp-core.md` §2 | S2 |
 | V11 | `pypdf`·`markitdown`의 한국어 PDF 추출 품질 (띄어쓰기·순서) | 공개 한국어 PDF 묶음으로 측정 | S5 |
 | V12 | 로컬 모델(Ollama, OpenAI 호환)이 정리 판단을 정해진 형식으로 안정적으로 돌려주는지 | 측정 | S9 |
 | V13 | MCP 프롬프트가 클라이언트에서 슬래시 명령으로 보이는지 | 클라이언트별 시험 | S2 |
-| V14 | 주요 클라이언트(Claude Desktop·Claude Code·Cursor·VS Code·Gemini CLI)의 `ToolAnnotations`·MCP Apps(`ui://`)·MCP Tasks 실제 지원 범위 | 클라이언트별 시험 및 공식 문서 | S2~S5 |
+| V14 | ~~주요 클라이언트의 `ToolAnnotations`·MCP Apps(`ui://`)·MCP Tasks 실제 지원 범위~~ **1차 확인 (2026-12-04): MCP Apps는 GUI 호스트(Claude Desktop·VS Code·Cursor) 지원, CLI 호스트(Claude Code·Gemini CLI)는 텍스트 폴백 (`docs/research.md` §12); Tasks는 S5에서 확인** | `docs/research.md` §12 | S2~S5 |
 
 ## 확정
 

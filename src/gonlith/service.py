@@ -312,8 +312,18 @@ class MemoryService:
         memory = self.state.memories.get(memory_id)
         if memory is None or memory["status"] != "archived":
             raise ServiceError(f"{memory_id} is not in the trash")
+        current_content = read_content(self.state, self.store, memory_id)
+        norm_hash = dedup_hash(current_content) if current_content is not None else None
         try:
-            position = self.store.append_restore(memory_id, writer=writer, client=client, session=self.session, reason=reason)
+            position = self.store.append_restore(
+                memory_id,
+                writer=writer,
+                client=client,
+                session=self.session,
+                reason=reason,
+                dedup_space=memory["space"],
+                dedup_norm_hash=norm_hash,
+            )
         except (StoreError, entries.EntryError) as error:
             raise ServiceError(str(error)) from error
         self._advance()

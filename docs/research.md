@@ -245,3 +245,16 @@ Zep/Graphiti ([2501.13956](https://arxiv.org/abs/2501.13956)): 간선마다 유�
 | 다국어 경량 임베딩 | `Qwen/Qwen3-Embedding-0.6B` | Apache-2.0, 32K 문맥, MRL(32~1024차원), 100+ 언어 |
 | 경량 리랭커 | `nlpai-lab/KURE-Reranker` (base/nano), `Qwen/Qwen3-Reranker-0.6B` | 1단계 RRF 하이브리드 상위 후보 재순위화 비교 대상 |
 | 임베디드 벡터 저장소 | `sqlite-vec` vs `alibaba/zvec` (2026-02 공개, v0.7.0 2026-08, Proxima 기반 인프로세스 벡터 DB) vs 메모리 전수 비교 | 별도 서버 없는 로컬 임베디드 실행, 설치 크기·macOS arm64·cp314 휠·지연 실측 비교 |
+
+## 12. 클라이언트별 MCP 설정·호환 조사 (V4·V14, 2026-12-04)
+
+각 공식 문서 및 2026 생태계 자료에서 확인해 [`src/gonlith/clients.toml`](../src/gonlith/clients.toml)에 외부화했다 (`확인`).
+
+| 클라이언트 | 구분 | 사용자 설정 파일 (macOS 기준) | 프로젝트 설정 파일 | JSON 루트 키 | MCP Apps (`ui://`) | 비고 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| Claude Desktop | 외부 | `~/Library/Application Support/Claude/claude_desktop_config.json` | — | `mcpServers` | 지원 | 레퍼런스 MCP Apps 호스트 |
+| Claude Code | 외부 | `~/.claude.json` | `.mcp.json` | `mcpServers` | 미지원 (CLI, 텍스트 폴백) | `claude mcp add` 지원 |
+| Cursor | 외부 | `~/.cursor/mcp.json` | `.cursor/mcp.json` | `mcpServers` | 지원 | 프로젝트·전역 병합 |
+| VS Code | 외부 | `~/.copilot/mcp-config.json` | `.vscode/mcp.json` (`servers`, `type:"stdio"`) | `mcpServers` / `servers` | 지원 | 2026 표준은 `mcpServers` (`.mcp.json`·`mcp-config.json`), 구 `.vscode/mcp.json` 호환 유지 |
+| Gemini CLI | 외부 | `~/.gemini/settings.json` | `.gemini/settings.json` | `mcpServers` | 미지원 (CLI, 텍스트 폴백) | 서버 이름에 `_` 미사용 권장(`gonlith` 안전) |
+| LM Studio | 로컬 | `~/.lmstudio/mcp.json` | — | `mcpServers` | 미지원 | 로컬 모델 호스트(`local_only` 대상) |

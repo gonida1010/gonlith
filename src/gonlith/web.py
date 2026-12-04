@@ -12,6 +12,7 @@ from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.routing import Route
 
 from gonlith.service import MemoryService, ServiceError
+from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client, run_doctor
 
 
 def load_i18n():
@@ -40,7 +41,7 @@ def _is_same_origin(origin_header, allowed_hosts):
     return parsed.netloc in allowed_hosts
 
 
-def create_web_app(home, settings, *, default_space=None, host=None, port=None, extra_allowed_hosts=()):
+def create_web_app(home, settings, *, default_space=None, host=None, port=None, extra_allowed_hosts=(), user_home=None):
     web_settings = settings["web"]
     bound_host = host or web_settings["host"]
     bound_port = port if port is not None else web_settings["port"]
@@ -232,6 +233,41 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
             return JSONResponse({"error": str(error)}, status_code=400)
         return JSONResponse(outcome)
 
+    async def api_clients(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        return JSONResponse({"clients": detect_clients(settings, user_home=user_home), "status": _service().status()})
+
+    async def api_client_connect(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        client_id = request.path_params["client_id"]
+        try:
+            outcome = connect_client(client_id, settings, user_home=user_home)
+        except SetupError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    async def api_client_disconnect(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        client_id = request.path_params["client_id"]
+        try:
+            outcome = disconnect_client(client_id, settings, user_home=user_home)
+        except SetupError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome)
+
+    async def api_doctor(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        live = request.query_params.get("live", "0") == "1"
+        return JSONResponse(run_doctor(home, settings, live=live, user_home=user_home))
+
     routes = [
         Route("/auth", auth_exchange, methods=["GET"]),
         Route("/", index_page, methods=["GET"]),
@@ -246,6 +282,10 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         Route("/api/memories/{memory_id:int}/revert", api_revert_memory, methods=["POST"]),
         Route("/api/history", api_history, methods=["GET"]),
         Route("/api/history/{position:int}/undo", api_undo, methods=["POST"]),
+        Route("/api/clients", api_clients, methods=["GET"]),
+        Route("/api/clients/{client_id:str}/connect", api_client_connect, methods=["POST"]),
+        Route("/api/clients/{client_id:str}/disconnect", api_client_disconnect, methods=["POST"]),
+        Route("/api/doctor", api_doctor, methods=["GET"]),
     ]
     app = Starlette(routes=routes, lifespan=lifespan)
     app.add_middleware(LocalSecurityMiddleware)

@@ -18,6 +18,9 @@
 | `mirror.dir` | `mirror` | Markdown 거울 폴더 경로 (상대 경로면 데이터 폴더 하위, 절대 경로면 지정 위치 사용) | — |
 | `mirror.inbox_dir` | `inbox` | 사용자가 수동 수정한 거울 파일을 덮어쓰기 전에 보관하는 수집함 폴더 경로 (상대 경로면 데이터 폴더 하위) | — |
 | `mirror.header_notice` | 자동 생성 안내 문구 | 거울 파일 상단 편집 금지 안내 문구 (`docs/design.md` §7.4) | — |
+| `setup.server_key` | `gonlith` | 클라이언트 MCP 설정 파일에 등록하는 서버 키 이름 (Gemini CLI 정책상 밑줄 미포함, `docs/research.md` §12) | — |
+| `setup.backup_suffix` | `.gonlith.bak` | 클라이언트 설정 파일 수정 전 백업 파일 접미사 (`docs/design.md` §11.4) | — |
+| `src/gonlith/clients.toml` | 클라이언트 6종 경로·형식·호환표 | 자주 바뀌는 클라이언트별 설정 경로·로컬/외부 구분을 코드가 아닌 데이터 파일에 외부화 (`docs/design.md` §11.4, 확인일 2026-12-04) | 클라이언트 업데이트 시 |
 | `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | S7 임베딩과 비교 |
 | `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 긴 응답은 `max_output_chars`가 막음 | S7 재측정 |
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |

@@ -18,10 +18,18 @@ def data_home():
     return Path(configured).expanduser() if configured else user_data_path(APP_NAME)
 
 
+def _deep_merge(base, overrides):
+    for key, value in overrides.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _deep_merge(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
 def load_settings(home):
     settings = tomllib.loads(files("gonlith").joinpath(DEFAULTS_RESOURCE).read_text(encoding="utf-8"))
     user_file = Path(home) / USER_CONFIG_FILE
     if user_file.is_file():
-        for section, values in tomllib.loads(user_file.read_text(encoding="utf-8")).items():
-            settings.setdefault(section, {}).update(values)
+        _deep_merge(settings, tomllib.loads(user_file.read_text(encoding="utf-8")))
     return settings

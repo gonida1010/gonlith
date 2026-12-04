@@ -239,3 +239,11 @@ def test_revise_pin_restore_and_undo_keep_history_and_search_current(service):
     reverted = service.get_memory(first["id"])
     assert reverted["content"] == "원래 커피는 아메리카노" and reverted["version"] == 3 and reverted["pinned"] is False
     assert other["id"] in ids(service.search("원두", limit=5))
+
+
+def test_config_deep_merge_preserves_nested_defaults(home):
+    (home / "config.toml").write_text('[spaces]\npersonal = "나"\n[spaces.visibility]\nsecret = "hidden"\n', encoding="utf-8")
+    loaded = load_settings(home)
+    assert loaded["spaces"]["personal"] == "나"
+    assert loaded["spaces"]["visibility"]["secret"] == "hidden"
+    assert loaded["mirror"]["enabled"] is True

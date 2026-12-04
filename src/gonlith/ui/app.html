@@ -249,6 +249,7 @@ button, select, input, textarea {
     <button class="tab" data-tab="search" id="tab-search"></button>
     <button class="tab" data-tab="trash" id="tab-trash"></button>
     <button class="tab" data-tab="history" id="tab-history"></button>
+    <button class="tab" data-tab="clients" id="tab-clients"></button>
   </nav>
 
   <section id="search-bar" class="filters" style="display:none">
@@ -355,6 +356,10 @@ async function api(action, payload = {}) {
     revert: ["POST", `/api/memories/${payload.id}/revert`],
     history: ["GET", "/api/history"],
     undo: ["POST", `/api/history/${payload.position}/undo`],
+    clients: ["GET", "/api/clients"],
+    connect_client: ["POST", `/api/clients/${payload.client_id}/connect`],
+    disconnect_client: ["POST", `/api/clients/${payload.client_id}/disconnect`],
+    doctor: ["GET", "/api/doctor"],
   };
   let [method, url] = map[action];
   const options = { method, credentials: "same-origin", headers: {} };
@@ -396,6 +401,7 @@ function applyLocale() {
   document.getElementById("tab-search").textContent = t("tab_search");
   document.getElementById("tab-trash").textContent = t("tab_trash");
   document.getElementById("tab-history").textContent = t("tab_history");
+  document.getElementById("tab-clients").textContent = t("tab_clients");
   document.getElementById("q").placeholder = t("search_placeholder");
   document.getElementById("btn-search").textContent = t("search_button");
   if (state.status) updateHeader(state.status);
@@ -515,6 +521,31 @@ async function renderView() {
             <button class="btn" data-act="undo" data-position="${ev.position}">${esc(t("undo"))}</button>
           </div>
         </article>`).join("") + `</div>`;
+    } else if (state.tab === "clients") {
+      if (isAppsHost) {
+        view.innerHTML = `<div class="empty">gonlith setup / gonlith doctor</div>`;
+        return;
+      }
+      const data = await api("clients");
+      updateHeader(data.status);
+      const cards = (data.clients || []).map((c) => {
+        const badge = c.connected
+          ? `<span class="pill ok">${esc(t("connected_badge"))}</span>`
+          : (c.detected ? `<span class="pill accent">${esc(t("detected_badge"))}</span>` : `<span class="pill">${esc(t("not_found_badge"))}</span>`);
+        const loc = `<span class="pill">${esc(c.locality === "local" ? t("locality_local") : t("locality_external"))}</span>`;
+        const btn = c.connected
+          ? `<button class="btn danger" data-act="disconnect" data-client="${esc(c.id)}">${esc(t("disconnect"))}</button>`
+          : `<button class="btn primary" data-act="connect" data-client="${esc(c.id)}">${esc(t("connect"))}</button>`;
+        return `
+          <article class="card">
+            <div class="card-top">
+              <div class="meta"><strong>${esc(c.display_name)}</strong>${badge}${loc}</div>
+              <div class="actions">${btn}</div>
+            </div>
+            <div class="meta">${esc(c.config_path)}</div>
+          </article>`;
+      }).join("");
+      view.innerHTML = `<div style="margin-bottom:10px"><button class="btn primary" data-act="doctor">${esc(t("run_doctor"))}</button></div><div class="grid">${cards}</div>`;
     }
   } catch (err) {
     view.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
@@ -630,8 +661,8 @@ async function openDetailModal(id) {
         space: document.getElementById("e-space").value.trim(),
         category: document.getElementById("e-category").value,
         tags,
-        valid_from: document.getElementById("e-vfrom").value.trim() || null,
-        valid_to: document.getElementById("e-vto").value.trim() || null,
+        valid_from: document.getElementById("e-vfrom").value.trim(),
+        valid_to: document.getElementById("e-vto").value.trim(),
         pinned: document.getElementById("e-pinned").checked,
         reason: document.getElementById("e-reason").value.trim() || "edit",
       });
@@ -703,6 +734,17 @@ document.getElementById("view").onclick = async (e) => {
       await api("undo", { position: Number(btn.dataset.position) });
       showToast(t("undone_ok"));
       await renderView();
+    } else if (act === "connect") {
+      await api("connect_client", { client_id: btn.dataset.client });
+      showToast(t("connected_ok"));
+      await renderView();
+    } else if (act === "disconnect") {
+      await api("disconnect_client", { client_id: btn.dataset.client });
+      showToast(t("disconnected_ok"));
+      await renderView();
+    } else if (act === "doctor") {
+      const report = await api("doctor");
+      showToast(report.ok ? t("doctor_ok") : t("doctor_warn"));
     }
   } catch (err) {
     showToast(err.message);

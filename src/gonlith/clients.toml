@@ -1,0 +1,114 @@
+# 알려진 MCP 클라이언트의 설정 파일 위치·형식·로컬/외부 구분·호환성 데이터 (docs/design.md §11.4, docs/research.md §12, 확인일 2026-12-04)
+verified_date = "2026-12-04"
+
+[clients.claude_desktop]
+display_name = "Claude Desktop"
+locality = "external"
+scope = "user"
+root_key = "mcpServers"
+include_type_stdio = false
+source_url = "https://modelcontextprotocol.io/quickstart/user"
+detect_dirs_darwin = ["~/Library/Application Support/Claude"]
+detect_dirs_linux = ["~/.config/Claude"]
+detect_dirs_win32 = ["~/AppData/Roaming/Claude"]
+config_path_darwin = "~/Library/Application Support/Claude/claude_desktop_config.json"
+config_path_linux = "~/.config/Claude/claude_desktop_config.json"
+config_path_win32 = "~/AppData/Roaming/Claude/claude_desktop_config.json"
+supports_apps = true
+supports_prompts = true
+supports_structured = true
+
+[clients.claude_code]
+display_name = "Claude Code"
+locality = "external"
+scope = "user_or_project"
+root_key = "mcpServers"
+include_type_stdio = false
+source_url = "https://code.claude.com/docs/en/mcp-servers"
+detect_bins = ["claude"]
+detect_dirs_darwin = ["~/.claude"]
+detect_dirs_linux = ["~/.claude"]
+detect_dirs_win32 = ["~/.claude"]
+config_path_darwin = "~/.claude.json"
+config_path_linux = "~/.claude.json"
+config_path_win32 = "~/.claude.json"
+project_config_path = ".mcp.json"
+supports_apps = false
+supports_prompts = true
+supports_structured = true
+
+[clients.cursor]
+display_name = "Cursor"
+locality = "external"
+scope = "user_or_project"
+root_key = "mcpServers"
+include_type_stdio = false
+source_url = "https://docs.cursor.com/context/model-context-protocol"
+detect_bins = ["cursor"]
+detect_dirs_darwin = ["~/.cursor", "/Applications/Cursor.app"]
+detect_dirs_linux = ["~/.cursor"]
+detect_dirs_win32 = ["~/.cursor"]
+config_path_darwin = "~/.cursor/mcp.json"
+config_path_linux = "~/.cursor/mcp.json"
+config_path_win32 = "~/.cursor/mcp.json"
+project_config_path = ".cursor/mcp.json"
+supports_apps = true
+supports_prompts = true
+supports_structured = true
+
+[clients.vscode]
+display_name = "VS Code"
+locality = "external"
+scope = "user_or_project"
+root_key = "mcpServers"
+project_root_key = "servers"
+include_type_stdio = false
+project_include_type_stdio = true
+source_url = "https://code.visualstudio.com/docs/copilot/chat/mcp-servers"
+detect_bins = ["code"]
+detect_dirs_darwin = ["~/.copilot", "~/Library/Application Support/Code", "/Applications/Visual Studio Code.app"]
+detect_dirs_linux = ["~/.copilot", "~/.config/Code"]
+detect_dirs_win32 = ["~/.copilot", "~/AppData/Roaming/Code"]
+config_path_darwin = "~/.copilot/mcp-config.json"
+config_path_linux = "~/.copilot/mcp-config.json"
+config_path_win32 = "~/.copilot/mcp-config.json"
+project_config_path = ".vscode/mcp.json"
+supports_apps = true
+supports_prompts = true
+supports_structured = true
+
+[clients.gemini_cli]
+display_name = "Gemini CLI"
+locality = "external"
+scope = "user_or_project"
+root_key = "mcpServers"
+include_type_stdio = false
+source_url = "https://geminicli.com/docs/tools/mcp-server/"
+detect_bins = ["gemini"]
+detect_dirs_darwin = ["~/.gemini"]
+detect_dirs_linux = ["~/.gemini"]
+detect_dirs_win32 = ["~/.gemini"]
+config_path_darwin = "~/.gemini/settings.json"
+config_path_linux = "~/.gemini/settings.json"
+config_path_win32 = "~/.gemini/settings.json"
+project_config_path = ".gemini/settings.json"
+supports_apps = false
+supports_prompts = true
+supports_structured = true
+
+[clients.lm_studio]
+display_name = "LM Studio"
+locality = "local"
+scope = "user"
+root_key = "mcpServers"
+include_type_stdio = false
+source_url = "https://lmstudio.ai/docs/app/plugins/mcp"
+detect_dirs_darwin = ["~/.lmstudio", "/Applications/LM Studio.app"]
+detect_dirs_linux = ["~/.lmstudio"]
+detect_dirs_win32 = ["~/.lmstudio"]
+config_path_darwin = "~/.lmstudio/mcp.json"
+config_path_linux = "~/.lmstudio/mcp.json"
+config_path_win32 = "~/.lmstudio/mcp.json"
+supports_apps = false
+supports_prompts = false
+supports_structured = false

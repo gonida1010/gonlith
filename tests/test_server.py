@@ -228,9 +228,13 @@ def test_mcp_apps_ui_resource_fallback_and_round_trip(server):
         resources = await client.list_resources()
         ui_doc = await client.read_resource(app_uri)
         managed = await client.call_tool("manage", {})
-        created = await client.call_tool("ui_create", {"content": "앱에서 추가한 기억", "category": "preference"})
+        created = await client.call_tool(
+            "ui_create", {"content": "앱에서 추가한 기억", "category": "preference", "valid_from": "2026-01-01"}
+        )
         mid = created.structured_content["id"]
-        revised = await client.call_tool("ui_revise", {"id": mid, "content": "앱에서 수정한 기억", "pinned": True})
+        revised = await client.call_tool(
+            "ui_revise", {"id": mid, "content": "앱에서 수정한 기억", "pinned": True, "valid_from": ""}
+        )
         detail = await client.call_tool("ui_get", {"id": mid})
         about = await client.call_tool("ui_about_me", {})
         archived = await client.call_tool("ui_archive", {"id": mid})
@@ -249,6 +253,7 @@ def test_mcp_apps_ui_resource_fallback_and_round_trip(server):
     assert managed.structured_content["apps_ui"] is False
     assert "127.0.0.1" in text_of(managed)
     assert detail.structured_content["version"] == 2 and detail.structured_content["pinned"] is True
+    assert detail.structured_content["valid_from"] is None
     assert len(detail.structured_content["versions"]) == 2
     assert about.structured_content["categories"]["preference"][0]["content"] == "앱에서 수정한 기억"
     assert archived.structured_content["status"] == "archived"

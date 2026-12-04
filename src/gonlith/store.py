@@ -258,7 +258,7 @@ class Store:
 
         return self._transaction(work)
 
-    def append_restore(self, target, *, writer, client, session, reason):
+    def append_restore(self, target, *, writer, client, session, reason, dedup_space=None, dedup_norm_hash=None):
         body = entries.restore_body(
             target=target,
             recorded_at=entries.now_timestamp(),
@@ -277,6 +277,11 @@ class Store:
             if _current_status(cursor, target) != "archived":
                 raise StoreError(f"{target} is not archived")
             cursor.execute("INSERT INTO log(position, entry) VALUES (?, ?)", (position, entries.wrap(body)))
+            if dedup_space is not None and dedup_norm_hash is not None and _has_table(cursor, "dedup"):
+                cursor.execute(
+                    "INSERT OR REPLACE INTO dedup(space, norm_hash, position) VALUES (?, ?, ?)",
+                    (dedup_space, dedup_norm_hash, target),
+                )
             return position
 
         return self._transaction(work)

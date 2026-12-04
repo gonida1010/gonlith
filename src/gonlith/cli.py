@@ -112,6 +112,89 @@ def undo(
 
 
 @app.command()
+def setup(
+    client: str | None = typer.Option(None, "--client", help="Client id to connect (e.g. claude_desktop, claude_code, cursor, vscode, gemini_cli, lm_studio)."),
+    all_detected: bool = typer.Option(False, "--all-detected", help="Connect all detected clients."),
+    project: str | None = typer.Option(None, "--project", help="Project directory for project-scoped MCP config."),
+    space: str | None = typer.Option(None, "--space", help="Explicit GONLITH_SPACE value to include in config."),
+    snippet: bool = typer.Option(False, "--snippet", "--dry-run", help="Print config snippet without modifying files."),
+    disconnect: bool = typer.Option(False, "--disconnect", help="Remove Gonlith from the specified client config."),
+    as_json: bool = typer.Option(False, "--json", help="Print output as JSON."),
+):
+    """Detect MCP clients and connect Gonlith with automatic backup."""
+    from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client
+
+    home = data_home()
+    settings = load_settings(home)
+    if client is None and not all_detected:
+        detected = detect_clients(settings, project_dir=project)
+        if as_json:
+            json.dump({"clients": detected}, sys.stdout, ensure_ascii=False, indent=2)
+            sys.stdout.write("\n")
+        else:
+            for item in detected:
+                state = "connected" if item["connected"] else ("detected" if item["detected"] else "not found")
+                typer.echo(f"{item['id']:<15} {item['display_name']:<16} [{state}]  {item['config_path']}")
+        return
+
+    targets = [client] if client else [item["id"] for item in detect_clients(settings, project_dir=project) if item["detected"]]
+    outcomes = []
+    try:
+        for cid in targets:
+            if disconnect:
+                outcomes.append(disconnect_client(cid, settings, project_dir=project, dry_run=snippet))
+            else:
+                outcomes.append(
+                    connect_client(cid, settings, project_dir=project, space=space, dry_run=snippet)
+                )
+    except SetupError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+
+    if as_json or snippet:
+        payload = outcomes[0] if len(outcomes) == 1 else {"results": outcomes}
+        json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        for item in outcomes:
+            if disconnect:
+                verb = "disconnected" if item["removed"] else "already disconnected"
+            else:
+                verb = "connected"
+            typer.echo(f"{item['client']}: {verb} ({item['config_path']})")
+            if item.get("backup_path"):
+                typer.echo(f"  backup: {item['backup_path']}")
+
+
+@app.command()
+def doctor(
+    live: bool = typer.Option(True, "--live/--no-live", help="Run a live stdio MCP server handshake probe."),
+    as_json: bool = typer.Option(False, "--json", help="Print diagnostics as JSON."),
+):
+    """Check Gonlith executable, storage integrity, MCP stdio probe, and client connections."""
+    from gonlith.setup import run_doctor
+
+    home = data_home()
+    settings = load_settings(home)
+    report = run_doctor(home, settings, live=live)
+    if as_json:
+        json.dump(report, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        typer.echo("OK" if report["ok"] else "ISSUES FOUND")
+        for check in report["checks"]:
+            mark = "OK" if check["ok"] else "FAIL"
+            typer.echo(f"  [{mark}] {check['name']}: {check['detail']}")
+            if check.get("warning"):
+                typer.echo(f"         warning: {check['warning']}")
+        connected = [c["display_name"] for c in report["clients"] if c["connected"]]
+        detected = [c["display_name"] for c in report["clients"] if c["detected"]]
+        typer.echo(f"  clients detected: {', '.join(detected) if detected else 'none'}")
+        typer.echo(f"  clients connected: {', '.join(connected) if connected else 'none'}")
+    raise typer.Exit(0 if report["ok"] else 1)
+
+
+@app.command()
 def serve():
     """Run the MCP server over stdio (used by MCP clients)."""
     from gonlith.server import build_server
