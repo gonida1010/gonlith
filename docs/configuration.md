@@ -13,6 +13,11 @@
 | `storage.backup_keep_count` | `5` | `VACUUM INTO` 자동 스냅샷 보관 세대 수 (S6 적용, 디스크 사용량 제한) | S6 |
 | `storage.sync_folder_markers` | 5종 (`Mobile Documents`, `CloudStorage`, `Dropbox`, `OneDrive`, `Google Drive`) | 클라우드 동기화 폴더 내 SQLite WAL 손상 경고 판별용 경로 표식 (`docs/design.md` §6) | OS별 경로 추가 시 |
 | `spaces.personal` | `personal` | 개인 공간 이름. 검색은 기본적으로 현재 공간 + 이 공간 (`docs/design.md` §11.2) | — |
+| `spaces.visibility` | `{}` | 공간별 공개 범위 맵(`all`·`local_only`·`hidden`, 미지정 시 `all`). `hidden` 공간은 Markdown 거울 생성에서 제외 (`docs/design.md` §7.4, §11.3) | S10 전체 공개 범위 연동 |
+| `mirror.enabled` | `true` | 저장소 변경 시 단방향 Markdown 거울 폴더 자동 갱신 여부 (`docs/design.md` §7.4, 확정 D11) | — |
+| `mirror.dir` | `mirror` | Markdown 거울 폴더 경로 (상대 경로면 데이터 폴더 하위, 절대 경로면 지정 위치 사용) | — |
+| `mirror.inbox_dir` | `inbox` | 사용자가 수동 수정한 거울 파일을 덮어쓰기 전에 보관하는 수집함 폴더 경로 (상대 경로면 데이터 폴더 하위) | — |
+| `mirror.header_notice` | 자동 생성 안내 문구 | 거울 파일 상단 편집 금지 안내 문구 (`docs/design.md` §7.4) | — |
 | `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | S7 임베딩과 비교 |
 | `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 긴 응답은 `max_output_chars`가 막음 | S7 재측정 |
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |

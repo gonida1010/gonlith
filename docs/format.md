@@ -178,4 +178,5 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | `search_fts` | FTS5 `content_tokens`, `tags_tokens`, `category_tokens`, `space UNINDEXED`, rowid = 위치 | 다중 컬럼 BM25F 파생 색인. 활성 기억만. 로그 루트·스키마·토크나이저가 어긋나면 다시 만듦 |
 | `dedup` | `space`, `norm_hash`, `position` | 완전 중복 확인용 파생 표 (NFKC·대소문자·공백 정규화 해시). `append_memory` 트랜잭션 안에서 원자적으로 중복 확인 |
 | `index_meta` | `key`, `value` | 색인의 토크나이저 이름·스키마 판·로그 크기·로그 루트 |
+| `mirror_manifest` | `rel_path TEXT PRIMARY KEY`, `sha256 TEXT NOT NULL` | Markdown 거울 폴더(§7.4)의 마지막 생성 파일 해시. 사용자가 수동 수정한 거울 파일을 덮어쓰기 전에 감지해 수집함(`inbox`)에 보관하는 용도 |
 | `worker_lease`, `jobs` | S6에서 정의 | SQLite `BEGIN IMMEDIATE` 기반 백그라운드 담당 리스(lease)와 영속 작업 큐 (`docs/design.md` §6) |

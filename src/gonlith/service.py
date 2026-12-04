@@ -6,6 +6,7 @@ from pathlib import Path
 
 from gonlith import entries
 from gonlith.index import SearchIndex, dedup_hash
+from gonlith.mirror import MarkdownMirror
 from gonlith.store import Store, StoreError, sync_folder_warning
 from gonlith.verify import extend, read_content, replay, sync_checkpoint, verify_with_checkpoint
 
@@ -63,11 +64,21 @@ class MemoryService:
             settings["search"]["tokenizer"],
             settings["search"]["bm25_weights"],
         )
+        self.mirror = MarkdownMirror(self.home, self.store.connection, settings)
         self._version = self.store.data_version()
         self._ensure_index()
+        self._sync_mirror()
 
     def close(self):
         self.store.close()
+
+    def _sync_mirror(self, only_keys=None):
+        if self.mirror.enabled:
+            self.mirror.sync(
+                self.state.memories,
+                lambda position: read_content(self.state, self.store, position),
+                only_keys=only_keys,
+            )
 
     def _root(self):
         return self.state.root().hex()
@@ -95,11 +106,14 @@ class MemoryService:
 
     def _advance(self):
         previous = self.state.size
+        prior_keys = {pos: (mem["space"], mem["category"]) for pos, mem in self.state.memories.items()}
         self.state = verify_with_checkpoint(extend(self.state, self.store), self.checkpoint_path)
         sync_checkpoint(self.checkpoint_path, self.state)
         if self.state.size < previous or self.state.first_bad_position is not None:
             self._ensure_index()
+            self._sync_mirror()
             return
+        dirty_mirror = set()
         for position in range(previous, self.state.size):
             memory = self.state.memories.get(position)
             if memory is not None and memory["status"] == "active":
@@ -114,11 +128,18 @@ class MemoryService:
                         category=memory["category"],
                         log_size=self.state.size,
                     )
+                dirty_mirror.add((memory["space"], memory["category"]))
             if position in self.state.archives:
-                self.index.remove(self.state.archives[position], self._root(), log_size=self.state.size)
+                target_id = self.state.archives[position]
+                self.index.remove(target_id, self._root(), log_size=self.state.size)
+                target = self.state.memories.get(target_id)
+                if target is not None:
+                    dirty_mirror.add((target["space"], target["category"]))
             if position in self.state.revisions:
                 target_id = self.state.revisions[position]
                 target = self.state.memories.get(target_id)
+                if target_id in prior_keys:
+                    dirty_mirror.add(prior_keys[target_id])
                 if target is not None and target["status"] == "active":
                     content = read_content(self.state, self.store, target_id)
                     if content is not None:
@@ -131,6 +152,7 @@ class MemoryService:
                             category=target["category"],
                             log_size=self.state.size,
                         )
+                    dirty_mirror.add((target["space"], target["category"]))
             if position in self.state.restores:
                 target_id = self.state.restores[position]
                 target = self.state.memories.get(target_id)
@@ -146,6 +168,9 @@ class MemoryService:
                             category=target["category"],
                             log_size=self.state.size,
                         )
+                    dirty_mirror.add((target["space"], target["category"]))
+        if dirty_mirror:
+            self._sync_mirror(only_keys=dirty_mirror)
 
     def refresh(self):
         version = self.store.data_version()
