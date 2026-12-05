@@ -288,6 +288,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         filename = params.get("filename") or "upload.txt"
         space = params.get("space") or None
         use_ocr = params.get("use_ocr", "0") == "1"
+        keep_audio = True if params.get("keep_audio", "0") == "1" else None
         raw_bytes = await request.body()
         try:
             outcome = _service().ingest_bytes(
@@ -299,6 +300,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
                 client="web-ui",
                 writer="human",
                 use_ocr=use_ocr,
+                keep_audio=keep_audio,
             )
         except ServiceError as error:
             return JSONResponse({"error": str(error)}, status_code=400)

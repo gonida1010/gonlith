@@ -30,3 +30,14 @@
 * `scripts/check_startup_hooks.py`: 종료 코드 **0** (`pypdf`·`markitdown`·`trafilatura` 설치 후 공급망 검사 통과).
 * `docling` 의존성 확인: `docling` 2.151~2.154가 `typer<0.28`을 요구해 `typer>=0.29`와 충돌함을 실측 확인 → 외부 CLI/별도 환경 호출(`ingest.docling_command`) 방식으로 격리 유지.
 * **한계 (V11):** 현재 측정은 합성 PDF·문서 기준이다. 실제 공개 한국어 PDF 묶음(공공누리 등)에 대한 `pypdf` vs `markitdown` vs `docling` 문자 일치율 비교는 데이터 수집 후 S7 전 보강한다.
+
+## 4. S5b 대본·AI 대화 내보내기·로컬 음성 어댑터 검증 (2026-12-04)
+
+| 항목 | 측정 결과 | 비고 |
+| :--- | :--- | :--- |
+| 자막·대본 수집 (`.srt`·`.vtt` `<v 화자>` 태그·`.txt`) | **100% 통과** (`tests/test_ingest.py`) | 타임코드·화자 보존, Contextual Chunking 및 검색 연동 |
+| AI 대화 내보내기 수집 (ChatGPT `mapping` · Claude `chat_messages` · 범용 `messages` JSON) | **100% 통과** (`tests/test_ingest.py`) | 대화 제목별 헤딩 분할로 `[파일명 > 대화 제목]` 맥락 유지 |
+| 로컬 ASR 어댑터 (`whisper.cpp` CLI) + 원본 미보관 기본값 | **100% 통과** | `voice.keep_original_audio=false`일 때 `blobs/` 저장 0건, `keep_audio=True` 시에만 보관, 동의 안내문(`voice.consent_notice`) UI·CLI 노출 |
+| CER 계산 유틸 (`compute_cer`) | **100% 통과** | 편집거리 기반 한국어 문자 오류율 산출 검증 |
+| 실제 음성 CER 실측 (FLEURS 1.76 GB · MagicHub 619 MB) | **보류 (사용자 내려받기 승인 대기, D12·`docs/research.md` §9)** | 현재 맥에 `whisper-cli`·`ffmpeg`·음성 모델 미설치 확인 |
+| 전체 `pytest` | **134/134 통과** (13.53 s) | 공급망 시작 훅·설정·주석 감사 결함 0건 |

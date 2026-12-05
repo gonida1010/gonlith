@@ -58,20 +58,32 @@ def ui(
 
 @app.command()
 def add(
-    source: str = typer.Argument(..., help="File path (md, txt, pdf, docx, html) or http/https URL."),
+    source: str = typer.Argument(..., help="File path (md, txt, pdf, docx, html, srt, vtt, json, audio) or http/https URL."),
     space: str | None = typer.Option(None, "--space", help="Target space."),
     tag: list[str] = typer.Option([], "--tag", help="Tag to attach (repeatable)."),
     ocr: bool = typer.Option(False, "--ocr", help="Use docling OCR converter for scanned PDFs."),
+    keep_audio: bool = typer.Option(False, "--keep-audio", help="Keep original audio file copy in blobs (default off)."),
     as_json: bool = typer.Option(False, "--json", help="Print result as JSON."),
 ):
-    """Ingest a file or web URL into the knowledge store."""
+    """Ingest a file, transcript, chat export, audio file, or web URL into the knowledge store."""
+    from gonlith.ingest import is_audio_source
     from gonlith.service import MemoryService, ServiceError
 
     home = data_home()
     settings = load_settings(home)
+    if is_audio_source(source) and not as_json:
+        typer.echo(f"notice: {settings['voice']['consent_notice']}")
     service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
     try:
-        outcome = service.ingest(source, space=space, tags=tag, client="cli", writer="human", use_ocr=ocr)
+        outcome = service.ingest(
+            source,
+            space=space,
+            tags=tag,
+            client="cli",
+            writer="human",
+            use_ocr=ocr,
+            keep_audio=True if keep_audio else None,
+        )
     except ServiceError as error:
         typer.echo(f"error: {error}", err=True)
         raise typer.Exit(1) from error

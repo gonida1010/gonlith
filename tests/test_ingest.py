@@ -206,3 +206,124 @@ def test_mcp_tasks_extension_exposes_task_lifecycle(tmp_path, home):
         assert cancelled.status == "cancelled"
     finally:
         service.close()
+
+
+def test_transcript_srt_vtt_and_ai_chat_exports_ingest_and_search(tmp_path, home):
+    import json
+    from gonlith.ingest import compute_cer
+
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session="voice-1")
+    try:
+        srt = tmp_path / "meeting.srt"
+        srt.write_text(
+            "1\n00:00:01,000 --> 00:00:04,000\n김팀장: 다음 주 배포는 수요일로 확정합니다.\n\n"
+            "2\n00:00:05,000 --> 00:00:08,000\n이개발: <i>롤백 절차</i>도 문서화하겠습니다.\n",
+            encoding="utf-8",
+        )
+        srt_out = service.ingest_file(srt)
+        assert srt_out["converter"] == "srt" and srt_out["chunks"] >= 1
+
+        vtt = tmp_path / "standup.vtt"
+        vtt.write_text(
+            "WEBVTT\n\nNOTE ignore this comment\n\n"
+            "00:00:02.000 --> 00:00:06.000 align:start\n<v 박기획>검색 화면에 필터를 추가합시다.</v>\n",
+            encoding="utf-8",
+        )
+        vtt_out = service.ingest_file(vtt)
+        assert vtt_out["converter"] == "vtt"
+
+        chatgpt_json = tmp_path / "chatgpt_export.json"
+        chatgpt_json.write_text(
+            json.dumps(
+                [
+                    {
+                        "title": "PostgreSQL 인덱스 논의",
+                        "mapping": {
+                            "n1": {
+                                "message": {
+                                    "author": {"role": "user"},
+                                    "create_time": 1764000000,
+                                    "content": {"parts": ["부분 인덱스 장점이 뭐야?"]},
+                                }
+                            },
+                            "n2": {
+                                "message": {
+                                    "author": {"role": "assistant"},
+                                    "create_time": 1764000010,
+                                    "content": {"parts": ["조건부 행만 색인해 디스크와 쓰기 비용을 줄입니다."]},
+                                }
+                            },
+                        },
+                    }
+                ],
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        cg_out = service.ingest_file(chatgpt_json)
+        assert cg_out["converter"] == "chat_export:chatgpt"
+
+        claude_json = tmp_path / "claude_export.json"
+        claude_json.write_text(
+            json.dumps(
+                [
+                    {
+                        "name": "로컬 백업 전략",
+                        "chat_messages": [
+                            {"sender": "human", "text": "SQLite 백업은 어떻게 해?", "created_at": "2026-12-01T10:00:00Z"},
+                            {"sender": "assistant", "text": "VACUUM INTO로 온라인 스냅샷을 만듭니다.", "created_at": "2026-12-01T10:00:05Z"},
+                        ],
+                    }
+                ],
+                ensure_ascii=False,
+            ),
+            encoding="utf-8",
+        )
+        cl_out = service.ingest_file(claude_json)
+        assert cl_out["converter"] == "chat_export:claude"
+
+        assert service.search("수요일 롤백", limit=5, kinds=["document"])["results"][0]["id"] == srt_out["id"]
+        assert service.search("박기획 필터", limit=5, kinds=["document"])["results"][0]["id"] == vtt_out["id"]
+        assert service.search("부분 인덱스", limit=5, kinds=["document"])["results"][0]["id"] == cg_out["id"]
+        assert service.search("VACUUM 스냅샷", limit=5, kinds=["document"])["results"][0]["id"] == cl_out["id"]
+
+        assert compute_cer("안녕하세요 반갑습니다", "안녕하세요 반갑습니다") == 0.0
+        assert 0.0 < compute_cer("안녕하세요 반갑습니다", "안녕하세요 반갑습니당") < 0.2
+    finally:
+        service.close()
+
+
+def test_audio_ingest_uses_local_asr_adapter_and_does_not_keep_audio_blob_by_default(tmp_path, home):
+    import stat
+
+    fake_asr = tmp_path / "fake-whisper"
+    fake_asr.write_text(
+        "#!/bin/sh\n"
+        'out=""\n'
+        'while [ $# -gt 0 ]; do\n'
+        '  if [ "$1" = "-of" ]; then out="$2"; shift 2; else shift 1; fi\n'
+        "done\n"
+        'printf "1\\n00:00:00,000 --> 00:00:03,000\\n음성 메모: 내일 오후 세 시 치과 예약.\\n" > "${out}.srt"\n',
+        encoding="utf-8",
+    )
+    fake_asr.chmod(fake_asr.stat().st_mode | stat.S_IXUSR)
+    fake_model = tmp_path / "ggml-dummy.bin"
+    fake_model.write_bytes(b"model")
+    audio_file = tmp_path / "memo.wav"
+    audio_file.write_bytes(b"RIFF\x00\x00\x00\x00WAVEfmt ")
+
+    settings = load_settings(home)
+    settings["voice"]["asr_command"] = str(fake_asr)
+    settings["voice"]["asr_model_path"] = str(fake_model)
+    service = MemoryService(home, settings, session="voice-2")
+    try:
+        out = service.ingest_file(audio_file)
+        assert out["converter"] == "whisper.cpp"
+        assert not (home / "blobs" / out["raw_hash"]).exists()
+        assert service.search("치과 예약", limit=5, kinds=["document"])["results"][0]["id"] == out["id"]
+
+        kept = service.ingest_bytes("memo2.wav", b"RIFF\x01\x00\x00\x00WAVEfmt ", keep_audio=True)
+        assert (home / "blobs" / kept["raw_hash"]).is_file()
+    finally:
+        service.close()

@@ -568,7 +568,8 @@ async function renderView() {
           <input type="search" id="doc-url" placeholder="${esc(t("url_placeholder"))}" />
           <button class="btn primary" id="btn-ingest-url">${esc(t("ingest_url_btn"))}</button>
         </section>
-        <div id="dropzone" class="empty" style="cursor:pointer;margin-bottom:14px">${esc(t("drop_hint"))}<input type="file" id="doc-file" style="display:none" /></div>
+        <div id="dropzone" class="empty" style="cursor:pointer;margin-bottom:8px">${esc(t("drop_hint"))}<input type="file" id="doc-file" style="display:none" /></div>
+        <div class="meta" style="margin-bottom:14px">${esc(t("voice_consent"))}</div>
         ${docCards ? `<div class="grid">${docCards}</div>` : `<div class="empty">${esc(t("docs_empty"))}</div>`}
         ${probCards}`;
       const uploadFile = async (file) => {

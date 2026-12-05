@@ -1,7 +1,9 @@
 # 문서 수집기: 파일·웹(SSRF 차단) 수집, md/txt/pdf/docx/HTML→Markdown 변환, 스캔 PDF 감지(docling 유도), Contextual Chunking, 원본 해시 보관 (docs/design.md §8.2, §8.3)
+from datetime import datetime, timezone
 import hashlib
 import io
 import ipaddress
+import json
 import mimetypes
 import os
 from pathlib import Path
@@ -17,6 +19,11 @@ from gonlith import entries
 
 HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
 HTML_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
+SRT_TIME_RE = re.compile(r"^(\d{2}:\d{2}:\d{2})[,.]\d{3}\s*-->\s*(\d{2}:\d{2}:\d{2})[,.]\d{3}")
+VTT_VOICE_RE = re.compile(r"<v(?:\.[^>\s]+)?\s+([^>]+)>", re.IGNORECASE)
+INLINE_TAG_RE = re.compile(r"<[^>]+>")
+AUDIO_EXTENSIONS = frozenset({".wav", ".mp3", ".m4a", ".flac", ".ogg", ".webm"})
+CER_STRIP_RE = re.compile(r"[\s\.,!\?;:\-\"'()\[\]{}]+")
 PROBLEMS_SCHEMA = """
 CREATE TABLE IF NOT EXISTS ingest_problems (
     id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -39,6 +46,28 @@ def sha256_hex(data):
 def is_url(source):
     parsed = urlparse(str(source).strip())
     return parsed.scheme.lower() in ("http", "https") and bool(parsed.netloc)
+
+
+def is_audio_source(source_uri, media_type=None):
+    ext = Path(urlparse(source_uri).path if is_url(source_uri) else source_uri).suffix.lower()
+    if ext in AUDIO_EXTENSIONS:
+        return True
+    return bool(media_type and media_type.startswith("audio/"))
+
+
+def compute_cer(reference, hypothesis):
+    ref = CER_STRIP_RE.sub("", reference.strip())
+    hyp = CER_STRIP_RE.sub("", hypothesis.strip())
+    if not ref:
+        return 0.0 if not hyp else 1.0
+    prev = list(range(len(hyp) + 1))
+    for i, rc in enumerate(ref, start=1):
+        curr = [i] + [0] * len(hyp)
+        for j, hc in enumerate(hyp, start=1):
+            cost = 0 if rc == hc else 1
+            curr[j] = min(prev[j] + 1, curr[j - 1] + 1, prev[j - 1] + cost)
+        prev = curr
+    return round(prev[-1] / len(ref), 4)
 
 
 def _check_host_not_private(hostname):
@@ -261,9 +290,274 @@ def _extract_html(raw_bytes, source_uri):
     }
 
 
+def _clean_cue_text(raw_lines):
+    joined = " ".join(line.strip() for line in raw_lines if line.strip())
+    voice_match = VTT_VOICE_RE.search(joined)
+    speaker = voice_match.group(1).strip() if voice_match else None
+    cleaned = INLINE_TAG_RE.sub("", joined).strip()
+    cleaned = re.sub(r"\s+", " ", cleaned)
+    if speaker and cleaned and not cleaned.startswith(f"{speaker}:"):
+        return f"**{speaker}:** {cleaned}"
+    return cleaned
+
+
+def _extract_subtitle_cues(text, *, is_vtt=False):
+    blocks = re.split(r"\r?\n\s*\r?\n", text.lstrip("\ufeff").strip())
+    lines = []
+    for block in blocks:
+        raw_lines = [line.rstrip() for line in block.splitlines() if line.strip()]
+        if not raw_lines:
+            continue
+        first = raw_lines[0].strip()
+        if is_vtt and (first.startswith("WEBVTT") or first.startswith("NOTE") or first.startswith("STYLE")):
+            continue
+        time_idx = next((idx for idx, line in enumerate(raw_lines) if SRT_TIME_RE.match(line.strip())), None)
+        if time_idx is None:
+            continue
+        match = SRT_TIME_RE.match(raw_lines[time_idx].strip())
+        timestamp = match.group(1)
+        body = _clean_cue_text(raw_lines[time_idx + 1 :])
+        if body:
+            lines.append(f"- [{timestamp}] {body}")
+    return "\n".join(lines).strip()
+
+
+def _extract_srt(raw_bytes, filename):
+    text = raw_bytes.decode("utf-8", errors="replace")
+    body = _extract_subtitle_cues(text, is_vtt=False)
+    title = Path(filename).stem or "transcript"
+    markdown = f"# {title}\n\n{body}".strip() if body else ""
+    return {
+        "markdown": markdown,
+        "title": title,
+        "converter": "srt",
+        "media_type": "application/x-subrip",
+        "needs_ocr": False,
+        "page_count": None,
+        "chars_per_page": None,
+    }
+
+
+def _extract_vtt(raw_bytes, filename):
+    text = raw_bytes.decode("utf-8", errors="replace")
+    body = _extract_subtitle_cues(text, is_vtt=True)
+    title = Path(filename).stem or "transcript"
+    markdown = f"# {title}\n\n{body}".strip() if body else ""
+    return {
+        "markdown": markdown,
+        "title": title,
+        "converter": "vtt",
+        "media_type": "text/vtt",
+        "needs_ocr": False,
+        "page_count": None,
+        "chars_per_page": None,
+    }
+
+
+def _format_epoch(ts):
+    if isinstance(ts, (int, float)) and ts > 0:
+        return datetime.fromtimestamp(ts, tz=timezone.utc).strftime("%Y-%m-%d %H:%M")
+    if isinstance(ts, str) and ts.strip():
+        return ts.strip()[:16].replace("T", " ")
+    return ""
+
+
+def _parse_chatgpt_conversation(conv):
+    mapping = conv.get("mapping")
+    if not isinstance(mapping, dict):
+        return None
+    title = (conv.get("title") or "Untitled Conversation").strip()
+    turns = []
+    for node in mapping.values():
+        msg = node.get("message") if isinstance(node, dict) else None
+        if not isinstance(msg, dict):
+            continue
+        author = msg.get("author") or {}
+        role = author.get("role") or "unknown"
+        if role == "system":
+            continue
+        content = msg.get("content") or {}
+        parts = content.get("parts") if isinstance(content, dict) else None
+        if isinstance(parts, list):
+            text = "\n".join(str(p).strip() for p in parts if isinstance(p, str) and p.strip())
+        elif isinstance(content.get("text"), str):
+            text = content["text"].strip()
+        else:
+            text = ""
+        if text:
+            turns.append((msg.get("create_time") or 0, role, text))
+    turns.sort(key=lambda item: item[0])
+    if not turns:
+        return None
+    lines = [f"## {title}", ""]
+    for ts, role, text in turns:
+        stamp = _format_epoch(ts)
+        prefix = f"[{stamp}] " if stamp else ""
+        lines.append(f"### {prefix}{role}")
+        lines.append("")
+        lines.append(text)
+        lines.append("")
+    return "\n".join(lines).strip()
+
+
+def _parse_claude_conversation(conv):
+    messages = conv.get("chat_messages")
+    if not isinstance(messages, list):
+        return None
+    title = (conv.get("name") or "Untitled Conversation").strip()
+    lines = [f"## {title}", ""]
+    count = 0
+    for msg in messages:
+        if not isinstance(msg, dict):
+            continue
+        sender = msg.get("sender") or msg.get("role") or "unknown"
+        text = msg.get("text")
+        if not isinstance(text, str) or not text.strip():
+            blocks = msg.get("content")
+            if isinstance(blocks, list):
+                text = "\n".join(
+                    b.get("text", "").strip()
+                    for b in blocks
+                    if isinstance(b, dict) and isinstance(b.get("text"), str) and b.get("text", "").strip()
+                )
+            else:
+                text = ""
+        text = text.strip()
+        if not text:
+            continue
+        stamp = _format_epoch(msg.get("created_at"))
+        prefix = f"[{stamp}] " if stamp else ""
+        lines.append(f"### {prefix}{sender}")
+        lines.append("")
+        lines.append(text)
+        lines.append("")
+        count += 1
+    return "\n".join(lines).strip() if count else None
+
+
+def _parse_generic_chat(obj):
+    messages = obj.get("messages")
+    if not isinstance(messages, list):
+        return None
+    title = (obj.get("title") or obj.get("name") or "Conversation").strip()
+    lines = [f"## {title}", ""]
+    count = 0
+    for msg in messages:
+        if not isinstance(msg, dict):
+            continue
+        role = msg.get("role") or msg.get("speaker") or msg.get("sender") or "unknown"
+        text = msg.get("content") if isinstance(msg.get("content"), str) else msg.get("text", "")
+        text = text.strip() if isinstance(text, str) else ""
+        if not text:
+            continue
+        lines.append(f"### {role}")
+        lines.append("")
+        lines.append(text)
+        lines.append("")
+        count += 1
+    return "\n".join(lines).strip() if count else None
+
+
+def _extract_chat_export_json(raw_bytes, filename):
+    try:
+        data = json.loads(raw_bytes.decode("utf-8"))
+    except (UnicodeDecodeError, json.JSONDecodeError) as error:
+        raise IngestError(f"invalid JSON chat export: {error}") from error
+    items = data if isinstance(data, list) else [data]
+    sections = []
+    detected_kind = None
+    for item in items:
+        if not isinstance(item, dict):
+            continue
+        if "mapping" in item:
+            parsed = _parse_chatgpt_conversation(item)
+            if parsed:
+                detected_kind = detected_kind or "chatgpt"
+                sections.append(parsed)
+        elif "chat_messages" in item:
+            parsed = _parse_claude_conversation(item)
+            if parsed:
+                detected_kind = detected_kind or "claude"
+                sections.append(parsed)
+        elif "messages" in item:
+            parsed = _parse_generic_chat(item)
+            if parsed:
+                detected_kind = detected_kind or "generic"
+                sections.append(parsed)
+    if not sections:
+        raise IngestError("unsupported JSON structure (expected ChatGPT, Claude, or messages chat export)")
+    title = Path(filename).stem or "chat-export"
+    markdown = f"# {title}\n\n" + "\n\n".join(sections)
+    return {
+        "markdown": markdown.strip(),
+        "title": title,
+        "converter": f"chat_export:{detected_kind}",
+        "media_type": "application/json",
+        "needs_ocr": False,
+        "page_count": None,
+        "chars_per_page": None,
+    }
+
+
+def _extract_audio(raw_bytes, filename, settings):
+    voice_cfg = settings["voice"]
+    command = voice_cfg["asr_command"]
+    model_path = voice_cfg["asr_model_path"]
+    language = voice_cfg["language"]
+    executable = shutil.which(command)
+    if not executable:
+        raise IngestError(
+            f"local ASR command {command!r} was not found; install whisper.cpp (whisper-cli) and configure voice.asr_command/voice.asr_model_path"
+        )
+    if not model_path or not Path(model_path).expanduser().is_file():
+        raise IngestError(
+            f"voice.asr_model_path {model_path!r} does not exist; set a local whisper.cpp GGML model path in config.toml"
+        )
+    ext = Path(filename).suffix.lower() or ".wav"
+    with tempfile.TemporaryDirectory() as td:
+        in_path = Path(td) / (Path(filename).name or f"audio{ext}")
+        out_prefix = Path(td) / "transcript"
+        in_path.write_bytes(raw_bytes)
+        proc = subprocess.run(
+            [executable, "-m", str(Path(model_path).expanduser()), "-l", language, "-f", str(in_path), "-osrt", "-of", str(out_prefix)],
+            capture_output=True,
+            text=True,
+            timeout=600,
+            check=False,
+        )
+        if proc.returncode != 0:
+            raise IngestError(f"local ASR failed: {(proc.stderr or proc.stdout).strip()}")
+        srt_path = Path(f"{out_prefix}.srt")
+        if srt_path.is_file():
+            parsed = _extract_srt(srt_path.read_bytes(), filename)
+            markdown = parsed["markdown"]
+        else:
+            raw_text = (proc.stdout or "").strip()
+            title = Path(filename).stem or "audio-transcript"
+            markdown = f"# {title}\n\n{raw_text}".strip() if raw_text else ""
+    title = Path(filename).stem or "audio-transcript"
+    return {
+        "markdown": markdown,
+        "title": title,
+        "converter": "whisper.cpp",
+        "media_type": f"audio/{ext.lstrip('.')}",
+        "needs_ocr": False,
+        "page_count": None,
+        "chars_per_page": None,
+    }
+
+
 def extract_markdown(raw_bytes, source_uri, settings, *, media_type=None, use_ocr=False):
     ext = Path(urlparse(source_uri).path if is_url(source_uri) else source_uri).suffix.lower()
     guessed = media_type or mimetypes.guess_type(source_uri)[0] or "application/octet-stream"
+    if ext == ".srt" or guessed == "application/x-subrip":
+        return _extract_srt(raw_bytes, source_uri)
+    if ext == ".vtt" or guessed == "text/vtt":
+        return _extract_vtt(raw_bytes, source_uri)
+    if ext == ".json" or guessed == "application/json":
+        return _extract_chat_export_json(raw_bytes, source_uri)
+    if is_audio_source(source_uri, guessed):
+        return _extract_audio(raw_bytes, source_uri, settings)
     if ext in (".md", ".markdown", ".txt") or guessed in ("text/markdown", "text/plain"):
         text = raw_bytes.decode("utf-8", errors="replace").strip()
         title = _first_markdown_heading(text) or Path(source_uri).stem or "document"

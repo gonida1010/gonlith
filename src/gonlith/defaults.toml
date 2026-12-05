@@ -35,6 +35,13 @@ max_upload_bytes = 26214400
 block_private_networks = true
 docling_command = "docling"
 
+[voice]
+asr_command = "whisper-cli"
+asr_model_path = ""
+language = "ko"
+keep_original_audio = false
+consent_notice = "다른 사람의 목소리가 포함된 녹음은 녹음 대상의 동의를 받은 뒤 가져오세요. 원본 음성 파일은 기본으로 보관하지 않습니다."
+
 [search]
 tokenizer = "bigram"
 default_limit = 10

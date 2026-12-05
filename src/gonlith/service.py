@@ -12,6 +12,7 @@ from gonlith.ingest import (
     chunk_markdown,
     extract_markdown,
     fetch_url,
+    is_audio_source,
     is_url,
     sha256_hex,
     store_blob,
@@ -707,6 +708,7 @@ class MemoryService:
         writer="human",
         use_ocr=False,
         copy_blob=True,
+        keep_audio=None,
     ):
         self.refresh()
         max_bytes = int(self.settings["ingest"]["max_upload_bytes"])
@@ -714,7 +716,13 @@ class MemoryService:
             raise ServiceError(f"file exceeds max_upload_bytes ({max_bytes})")
         space = space or self.default_space
         effective_uri = source_uri or filename
-        raw_hash = store_blob(self.home, self.settings, raw_bytes)[0] if copy_blob else sha256_hex(raw_bytes)
+        is_audio = is_audio_source(effective_uri, media_type)
+        store_original = (
+            bool(self.settings["voice"]["keep_original_audio"] if keep_audio is None else keep_audio)
+            if is_audio
+            else copy_blob
+        )
+        raw_hash = store_blob(self.home, self.settings, raw_bytes)[0] if store_original else sha256_hex(raw_bytes)
         for pos, existing in self.state.documents.items():
             if (
                 existing["status"] == "active"
@@ -781,7 +789,18 @@ class MemoryService:
             "chars_per_page": extracted["chars_per_page"],
         }
 
-    def ingest_file(self, path, *, space=None, tags=(), client=None, writer="human", use_ocr=False, copy_blob=True):
+    def ingest_file(
+        self,
+        path,
+        *,
+        space=None,
+        tags=(),
+        client=None,
+        writer="human",
+        use_ocr=False,
+        copy_blob=True,
+        keep_audio=None,
+    ):
         file_path = Path(path).expanduser().resolve()
         if not file_path.is_file():
             raise ServiceError(f"file not found: {file_path}")
@@ -797,6 +816,7 @@ class MemoryService:
             writer=writer,
             use_ocr=use_ocr,
             copy_blob=copy_blob,
+            keep_audio=keep_audio,
         )
 
     def ingest_url(self, url, *, space=None, tags=(), client=None, writer="human"):
@@ -818,10 +838,12 @@ class MemoryService:
             copy_blob=True,
         )
 
-    def ingest(self, source, *, space=None, tags=(), client=None, writer="human", use_ocr=False):
+    def ingest(self, source, *, space=None, tags=(), client=None, writer="human", use_ocr=False, keep_audio=None):
         if is_url(source):
             return self.ingest_url(source, space=space, tags=tags, client=client, writer=writer)
-        return self.ingest_file(source, space=space, tags=tags, client=client, writer=writer, use_ocr=use_ocr)
+        return self.ingest_file(
+            source, space=space, tags=tags, client=client, writer=writer, use_ocr=use_ocr, keep_audio=keep_audio
+        )
 
     def list_documents(self, *, space=None, status="active"):
         self.refresh()

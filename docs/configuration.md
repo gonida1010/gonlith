@@ -31,6 +31,11 @@
 | `ingest.max_upload_bytes` | `26214400` | 파일 업로드·수집 최대 크기 (25 MiB) | — |
 | `ingest.block_private_networks` | `true` | SSRF 방어: 사설·루프백·링크로컬 IP 주소 웹 수집 차단 (`docs/design.md` §8.3) | — |
 | `ingest.docling_command` | `docling` | 선택적 무거운 변환기(`docling`) 외부 실행 명령 (`docling` 2.151~2.154가 `typer<0.28`에 고정되어 별도 환경/CLI로 호출, `docs/research.md` §8) | `docling`의 `typer>=0.29` 지원 시 |
+| `voice.asr_command` | `whisper-cli` | 선택적 로컬 음성 인식기 실행 명령 (`whisper.cpp` MIT, `docs/design.md` §8.5, `docs/research.md` §10) | S5b CER 측정 후 |
+| `voice.asr_model_path` | `""` | 로컬 음성 인식 모델 파일 경로 (예: `ggml-large-v3-turbo.bin`, 사용자가 켤 때 지정) | S5b CER 측정 후 |
+| `voice.language` | `ko` | 로컬 음성 인식 기본 언어 코드 | — |
+| `voice.keep_original_audio` | `false` | 원본 음성 파일 기본 미보관 (`docs/design.md` §8.5: 용량·타인 음성 보호, 사용자가 고를 때만 보관) | — |
+| `voice.consent_notice` | 녹음 동의 안내 문구 | 타인 녹음 파일 가져오기 시 화면·CLI에 표시하는 동의 안내 (`docs/design.md` §8.5) | — |
 | `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | S7 임베딩과 비교 |
 | `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 긴 응답은 `max_output_chars`가 막음 | S7 재측정 |
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |
