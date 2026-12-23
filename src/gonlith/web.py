@@ -13,7 +13,7 @@ from starlette.routing import Route
 
 from gonlith.service import MemoryService, ServiceError
 from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client, run_doctor
-from gonlith.watch import WatchError, WatchManager, create_backup, list_backups
+from gonlith.watch import BackgroundWorker, WatchError, WatchManager, create_backup, list_backups
 
 
 def load_i18n():
@@ -58,9 +58,14 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     async def lifespan(_app):
         service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=default_space)
         holder["service"] = service
+        worker = BackgroundWorker(home, settings, default_space=default_space) if settings["watch"]["background"] else None
+        if worker is not None:
+            worker.start()
         try:
             yield
         finally:
+            if worker is not None:
+                worker.stop()
             service.close()
             holder.clear()
 

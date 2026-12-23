@@ -12,7 +12,9 @@
 | `storage.wal_autocheckpoint_pages` | `1000` | SQLite 문서 기본값([sqlite.org/pragma.html#pragma_wal_autocheckpoint](https://www.sqlite.org/pragma.html#pragma_wal_autocheckpoint)). WAL 무한 증가 방지 | S6 장기 실행 관찰 |
 | `storage.backup_keep_count` | `5` | `VACUUM INTO` 자동 스냅샷 보관 세대 수 (S6 적용, 디스크 사용량 제한) | S6 |
 | `storage.backups_dir` | `backups` | `VACUUM INTO` 온라인 스냅샷 백업 저장 폴더 (`docs/design.md` §6) | — |
-| `watch.lease_ttl_seconds` | `30.0` | SQLite 백그라운드 담당 리스 만료 시간 (`docs/design.md` §6). 비정상 종료 후 자동 인계 기준 | S6 실측 |
+| `storage.backup_interval_hours` | `24` | 하루 한 번. `backup_keep_count` 5와 합쳐 사용한 날 기준 최근 5일치를 되돌릴 수 있음. `0`이면 자동 백업 끔 (`docs/design.md` §6) | 저장소가 커지면 디스크 사용량 확인 |
+| `watch.background` | `true` | MCP 서버·관리 화면이 켜질 때 감시·백업을 자동 실행. 콜드 기동 p50 +32 ms (`docs/measurements/s6-watch-backup.md` §6) | — |
+| `watch.lease_ttl_seconds` | `30.0` | SQLite 백그라운드 담당 리스 만료 시간 (`docs/design.md` §6). 비정상 종료 후 자동 인계 기준. 담당은 이 시간의 1/3마다 갱신하며, 새로 등록한 폴더도 이 주기 안에 감시 시작 | S6 실측 |
 | `watch.debounce_ms` | `500` | `watchfiles` 변경 묶음 대기 시간(ms). 연속 저장 중 중복 재수집 방지 (`docs/design.md` §8.4) | S6 실측 |
 | `watch.include_extensions` | `[".md", ".markdown", ".txt", ".pdf", ".docx", ".html", ".htm", ".srt", ".vtt"]` | 감시 폴더 기본 수집 확장자 목록 (`docs/design.md` §8.4) | — |
 | `watch.exclude_patterns` | `[".git", ".obsidian", ".trash", "node_modules", "__pycache__", ".venv", ".DS_Store"]` | 감시 폴더 기본 제외 경로·폴더 패턴 (`docs/design.md` §8.4) | — |

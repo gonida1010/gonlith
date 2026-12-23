@@ -1,16 +1,19 @@
-# 감시 폴더(watchfiles)·SQLite BEGIN IMMEDIATE 만료형 리스(worker_lease)·영속 작업 큐(jobs)·VACUUM INTO 온라인 스냅샷 백업 (docs/design.md §6, §8.4)
+# 감시 폴더(watchfiles)·SQLite BEGIN IMMEDIATE 만료형 리스(worker_lease)·영속 작업 큐(jobs)·VACUUM INTO 온라인 스냅샷 백업·백그라운드 담당 (docs/design.md §6, §8.4)
 from datetime import datetime, timezone
 import json
+import logging
 import os
 from pathlib import Path
+import sqlite3
+import threading
 import time
 import uuid
 
 from gonlith import entries
 from gonlith.ingest import sha256_hex
 from gonlith.mirror import is_inside_mirror
-from gonlith.service import ServiceError
-from gonlith.store import Store
+from gonlith.service import MemoryService, ServiceError
+from gonlith.store import Store, StoreError
 from gonlith.verify import replay
 
 SCHEMA = """
@@ -52,8 +55,37 @@ CREATE INDEX IF NOT EXISTS watched_files_folder ON watched_files (folder_id);
 """
 
 
+LOGGER = logging.getLogger("gonlith.watch")
+WATCHER_ROLE = "watcher"
+WATCH_CLIENT = "watcher"
+BACKUP_GLOB = "gonlith-*.db"
+BACKUP_STAMP_FORMAT = "gonlith-%Y%m%dT%H%M%S%fZ"
+PARTIAL_SUFFIX = ".partial"
+RENEWALS_PER_TTL = 3
+
+
 class WatchError(ValueError):
     pass
+
+
+class SyncInterrupted(RuntimeError):
+    pass
+
+
+def lease_keeper(lease, role, owner_id, ttl_seconds, *, stop_event=None):
+    interval = float(ttl_seconds) / RENEWALS_PER_TTL
+    due = [time.monotonic() + interval]
+
+    def keep_alive():
+        if stop_event is not None and stop_event.is_set():
+            raise SyncInterrupted("worker is stopping")
+        if time.monotonic() < due[0]:
+            return
+        if not lease.acquire(role, owner_id, ttl_seconds)[0]:
+            raise SyncInterrupted(f"lease {role} was taken over")
+        due[0] = time.monotonic() + interval
+
+    return keep_alive
 
 
 class WorkerLease:
@@ -231,7 +263,7 @@ def list_backups(home, settings):
     backups_dir = Path(home) / settings["storage"]["backups_dir"]
     if not backups_dir.is_dir():
         return []
-    files = sorted(backups_dir.glob("gonlith-*.db"), reverse=True)
+    files = sorted(backups_dir.glob(BACKUP_GLOB), reverse=True)
     return [
         {
             "name": p.name,
@@ -245,19 +277,23 @@ def list_backups(home, settings):
 def create_backup(home, connection, settings):
     backups_dir = Path(home) / settings["storage"]["backups_dir"]
     backups_dir.mkdir(parents=True, exist_ok=True)
-    stamp = datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
-    target = backups_dir / f"gonlith-{stamp}.db"
-    connection.execute("VACUUM INTO ?", (str(target),))
-    verify_store = Store(target, settings["storage"]["busy_timeout_seconds"], False)
+    target = backups_dir / f"{datetime.now(timezone.utc).strftime(BACKUP_STAMP_FORMAT)}.db"
+    partial = target.with_name(target.name + PARTIAL_SUFFIX)
     try:
-        state = replay(verify_store)
-    finally:
-        verify_store.close()
-    if not state.ok:
-        target.unlink(missing_ok=True)
-        raise WatchError("backup verification failed")
+        connection.execute("VACUUM INTO ?", (str(partial),))
+        verify_store = Store(partial, settings["storage"]["busy_timeout_seconds"], False)
+        try:
+            state = replay(verify_store)
+        finally:
+            verify_store.close()
+        if not state.ok:
+            raise WatchError("backup verification failed")
+        os.replace(partial, target)
+    except BaseException:
+        partial.unlink(missing_ok=True)
+        raise
     keep = max(1, int(settings["storage"]["backup_keep_count"]))
-    all_backups = sorted(backups_dir.glob("gonlith-*.db"), reverse=True)
+    all_backups = sorted(backups_dir.glob(BACKUP_GLOB), reverse=True)
     pruned = []
     for old in all_backups[keep:]:
         old.unlink(missing_ok=True)
@@ -271,6 +307,34 @@ def create_backup(home, connection, settings):
         "pruned": pruned,
         "kept_backups": len(all_backups[:keep]),
     }
+
+
+def _last_position(connection):
+    return connection.execute("SELECT MAX(position) FROM log").fetchone()[0]
+
+
+def _backup_last_position(path):
+    connection = sqlite3.connect(f"{Path(path).resolve().as_uri()}?immutable=1", uri=True)
+    try:
+        return _last_position(connection)
+    except sqlite3.DatabaseError:
+        return None
+    finally:
+        connection.close()
+
+
+def backup_due(home, connection, settings, *, now=None):
+    interval_seconds = float(settings["storage"]["backup_interval_hours"]) * 3600
+    last_position = _last_position(connection)
+    if interval_seconds <= 0 or not last_position:
+        return False
+    backups = list_backups(home, settings)
+    if not backups:
+        return True
+    newest = Path(backups[0]["path"])
+    taken_at = datetime.strptime(newest.stem, BACKUP_STAMP_FORMAT).replace(tzinfo=timezone.utc)
+    age_seconds = ((now or datetime.now(timezone.utc)) - taken_at).total_seconds()
+    return age_seconds >= interval_seconds and _backup_last_position(newest) != last_position
 
 
 def _should_exclude(path, root, exclude_patterns):
@@ -288,8 +352,8 @@ def _matching_files(folder_path, include_extensions, exclude_patterns):
     root = Path(folder_path).expanduser().resolve()
     ext_set = {ext.lower() if ext.startswith(".") else f".{ext.lower()}" for ext in include_extensions}
     excl_set = set(exclude_patterns)
-    matched = []
-    for dirpath, dirnames, filenames in os.walk(root):
+    matched, unreadable = [], []
+    for dirpath, dirnames, filenames in os.walk(root, onerror=lambda error: unreadable.append(Path(error.filename))):
         dirnames[:] = [d for d in dirnames if d not in excl_set]
         base = Path(dirpath)
         for fname in sorted(filenames):
@@ -300,7 +364,9 @@ def _matching_files(folder_path, include_extensions, exclude_patterns):
                 continue
             if not _should_exclude(full, root, excl_set):
                 matched.append(full)
-    return sorted(matched)
+    if root in unreadable:
+        raise WatchError(f"watch folder cannot be read: {root}")
+    return sorted(matched), unreadable
 
 
 class WatchManager:
@@ -310,6 +376,7 @@ class WatchManager:
         self.connection.executescript(SCHEMA)
         self.lease = WorkerLease(self.connection)
         self.jobs = JobQueue(self.connection)
+        self._failed_mtimes = {}
 
     def preview_folder(self, path, *, include_extensions=None, exclude_patterns=None):
         resolved = Path(path).expanduser().resolve()
@@ -318,7 +385,7 @@ class WatchManager:
         watch_cfg = self.service.settings["watch"]
         inc = list(include_extensions if include_extensions is not None else watch_cfg["include_extensions"])
         exc = list(exclude_patterns if exclude_patterns is not None else watch_cfg["exclude_patterns"])
-        files = _matching_files(resolved, inc, exc)
+        files, _ = _matching_files(resolved, inc, exc)
         est_ms = len(files) * int(watch_cfg["estimate_ms_per_file"])
         return {
             "path": str(resolved),
@@ -340,9 +407,9 @@ class WatchManager:
         cursor = self.connection.cursor()
         cursor.execute("BEGIN IMMEDIATE")
         try:
-            existing = cursor.execute("SELECT id FROM watch_folders WHERE path = ?", (str(resolved),)).fetchone()
+            existing = cursor.execute("SELECT id, space FROM watch_folders WHERE path = ?", (str(resolved),)).fetchone()
             if existing is not None:
-                folder_id = existing[0]
+                folder_id, target_space = existing
             else:
                 cursor.execute(
                     "INSERT INTO watch_folders(path, space, include_extensions, exclude_patterns, created_at) "
@@ -412,93 +479,143 @@ class WatchManager:
             "exclude_patterns": json.loads(row[4]),
         }
 
-    def sync_folder(self, folder_id):
+    def _write(self, statement, parameters):
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute(statement, parameters)
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+
+    def _retire_document(self, position, file_path, reason):
+        document = self.service.state.documents.get(position)
+        if document is None or document["status"] != "active" or document["client"] != WATCH_CLIENT:
+            return
+        still_used = self.connection.execute(
+            "SELECT 1 FROM watched_files WHERE doc_position = ? AND file_path <> ? LIMIT 1", (position, file_path)
+        ).fetchone()
+        if still_used is None:
+            self.service.forget(position, client=WATCH_CLIENT, writer="human", reason=reason)
+
+    def sync_folder(self, folder_id, *, full=True, keep_alive=None):
         folder = self._folder_row(folder_id)
+        result = {
+            "folder_id": folder_id,
+            "added": 0,
+            "updated": 0,
+            "deleted": 0,
+            "unchanged": 0,
+            "errors": [],
+            "in_progress": False,
+        }
+        role, owner = f"sync:{folder_id}", uuid.uuid4().hex
+        ttl = float(self.service.settings["watch"]["lease_ttl_seconds"])
+        if not self.lease.acquire(role, owner, ttl)[0]:
+            return {**result, "in_progress": True}
+        keep_sync_lease = lease_keeper(self.lease, role, owner, ttl)
+
+        def keep_all_alive():
+            keep_sync_lease()
+            if keep_alive is not None:
+                keep_alive()
+
+        try:
+            self._sync_locked(folder, result, full, keep_all_alive)
+        finally:
+            self.lease.release(role, owner)
+        return result
+
+    def _sync_locked(self, folder, result, full, keep_alive):
         if not folder["path"].is_dir():
             raise WatchError(f"watch folder missing on disk: {folder['path']}")
-        current_files = _matching_files(folder["path"], folder["include_extensions"], folder["exclude_patterns"])
-        current_map = {str(p): p for p in current_files}
-        tracked_rows = self.connection.execute(
-            "SELECT file_path, raw_hash, doc_position, mtime_ns FROM watched_files WHERE folder_id = ?",
-            (folder_id,),
-        ).fetchall()
-        tracked = {r[0]: {"raw_hash": r[1], "doc_position": r[2], "mtime_ns": r[3]} for r in tracked_rows}
+        current_files, unreadable = _matching_files(
+            folder["path"], folder["include_extensions"], folder["exclude_patterns"]
+        )
+        result["errors"].extend({"file": str(path), "error": "folder cannot be read"} for path in unreadable)
+        tracked = {
+            row[0]: {"raw_hash": row[1], "doc_position": row[2], "mtime_ns": row[3]}
+            for row in self.connection.execute(
+                "SELECT file_path, raw_hash, doc_position, mtime_ns FROM watched_files WHERE folder_id = ?",
+                (folder["id"],),
+            )
+        }
+        for path in current_files:
+            keep_alive()
+            self._sync_file(folder, path, tracked.get(str(path)), result, full)
 
-        added = updated = deleted = unchanged = 0
-        errors = []
-
-        for file_str, path in current_map.items():
-            try:
-                stat_res = path.stat()
-                raw_bytes = path.read_bytes()
-                digest = sha256_hex(raw_bytes)
-            except OSError as error:
-                errors.append({"file": file_str, "error": str(error)})
-                continue
-            prev = tracked.get(file_str)
-            if prev is not None and prev["raw_hash"] == digest:
-                unchanged += 1
-                continue
-            if prev is not None:
-                try:
-                    if prev["doc_position"] in self.service.state.documents and self.service.state.documents[prev["doc_position"]]["status"] == "active":
-                        self.service.forget(prev["doc_position"], client="watcher", writer="human", reason="watch:updated")
-                except ServiceError:
-                    pass
-            try:
-                outcome = self.service.ingest_bytes(
-                    path.name,
-                    raw_bytes,
-                    source_kind="file",
-                    source_uri=file_str,
-                    space=folder["space"],
-                    client="watcher",
-                    writer="human",
-                    copy_blob=False,
-                )
-            except ServiceError as error:
-                errors.append({"file": file_str, "error": str(error)})
-                continue
-            cursor = self.connection.cursor()
-            cursor.execute("BEGIN IMMEDIATE")
-            try:
-                cursor.execute(
-                    "INSERT INTO watched_files(folder_id, file_path, raw_hash, doc_position, mtime_ns) VALUES (?, ?, ?, ?, ?) "
-                    "ON CONFLICT(file_path) DO UPDATE SET folder_id = excluded.folder_id, raw_hash = excluded.raw_hash, "
-                    "doc_position = excluded.doc_position, mtime_ns = excluded.mtime_ns",
-                    (folder_id, file_str, digest, outcome["id"], stat_res.st_mtime_ns),
-                )
-                cursor.execute("COMMIT")
-            except BaseException:
-                cursor.execute("ROLLBACK")
-                raise
-            if prev is None:
-                added += 1
-            else:
-                updated += 1
-
+        present = {str(path) for path in current_files}
         for file_str, prev in tracked.items():
-            if file_str in current_map:
+            if file_str in present or any(Path(file_str).is_relative_to(path) for path in unreadable):
                 continue
+            keep_alive()
+            if not folder["path"].is_dir():
+                raise WatchError(f"watch folder missing on disk: {folder['path']}")
             try:
-                if prev["doc_position"] in self.service.state.documents and self.service.state.documents[prev["doc_position"]]["status"] == "active":
-                    self.service.forget(prev["doc_position"], client="watcher", writer="human", reason="watch:deleted")
+                self._retire_document(prev["doc_position"], file_str, "watch:deleted")
             except ServiceError as error:
-                errors.append({"file": file_str, "error": str(error)})
-            cursor = self.connection.cursor()
-            cursor.execute("BEGIN IMMEDIATE")
+                result["errors"].append({"file": file_str, "error": str(error)})
+                continue
+            self._write("DELETE FROM watched_files WHERE file_path = ?", (file_str,))
+            self.service.problems_store.clear(file_str)
+            result["deleted"] += 1
+
+    def _sync_file(self, folder, path, prev, result, full):
+        file_str = str(path)
+        try:
+            mtime_ns = path.stat().st_mtime_ns
+            if not full and self._failed_mtimes.get(file_str) == mtime_ns:
+                return
+            if not full and prev is not None and prev["mtime_ns"] == mtime_ns:
+                result["unchanged"] += 1
+                return
+            raw_bytes = path.read_bytes()
+        except OSError as error:
+            result["errors"].append({"file": file_str, "error": str(error)})
+            return
+        digest = sha256_hex(raw_bytes)
+        if prev is not None and prev["raw_hash"] == digest:
+            if prev["mtime_ns"] != mtime_ns:
+                self._write("UPDATE watched_files SET mtime_ns = ? WHERE file_path = ?", (mtime_ns, file_str))
+            result["unchanged"] += 1
+            return
+        self.service.problems_store.clear(file_str)
+        try:
+            outcome = self.service.ingest_bytes(
+                path.name,
+                raw_bytes,
+                source_kind="file",
+                source_uri=file_str,
+                space=folder["space"],
+                client=WATCH_CLIENT,
+                writer="human",
+                copy_blob=False,
+            )
+            if prev is not None and prev["doc_position"] != outcome["id"]:
+                self._retire_document(prev["doc_position"], file_str, "watch:updated")
+        except ServiceError as error:
+            if not isinstance(error.__cause__, StoreError):
+                self._failed_mtimes[file_str] = mtime_ns
+            result["errors"].append({"file": file_str, "error": str(error)})
+            return
+        self._failed_mtimes.pop(file_str, None)
+        self._write(
+            "INSERT INTO watched_files(folder_id, file_path, raw_hash, doc_position, mtime_ns) VALUES (?, ?, ?, ?, ?) "
+            "ON CONFLICT(file_path) DO UPDATE SET folder_id = excluded.folder_id, raw_hash = excluded.raw_hash, "
+            "doc_position = excluded.doc_position, mtime_ns = excluded.mtime_ns",
+            (folder["id"], file_str, digest, outcome["id"], mtime_ns),
+        )
+        result["added" if prev is None else "updated"] += 1
+
+    def sync_all(self, *, full=True, keep_alive=None):
+        results = []
+        for folder in self.list_folders():
             try:
-                cursor.execute("DELETE FROM watched_files WHERE file_path = ?", (file_str,))
-                cursor.execute("COMMIT")
-            except BaseException:
-                cursor.execute("ROLLBACK")
-                raise
-            deleted += 1
-
-        return {"folder_id": folder_id, "added": added, "updated": updated, "deleted": deleted, "unchanged": unchanged, "errors": errors}
-
-    def sync_all(self):
-        return [self.sync_folder(folder["id"]) for folder in self.list_folders()]
+                results.append(self.sync_folder(folder["id"], full=full, keep_alive=keep_alive))
+            except WatchError as error:
+                results.append({"folder_id": folder["id"], "error": str(error)})
+        return results
 
     def process_jobs(self, owner_id):
         processed = []
@@ -520,47 +637,104 @@ class WatchManager:
                 processed.append({"id": job["id"], "kind": job["kind"], "status": "failed", "error": str(error)})
         return processed
 
-    def run_once(self, owner_id=None, *, now=None):
-        owner = owner_id or uuid.uuid4().hex
-        ttl = float(self.service.settings["watch"]["lease_ttl_seconds"])
-        acquired, taken_over = self.lease.acquire("watcher", owner, ttl, now=now)
-        if not acquired:
-            return {"acquired": False, "owner_id": owner, "taken_over": False, "jobs": [], "folders": []}
-        requeued = self.jobs.requeue_stale_running() if taken_over else 0
-        jobs_done = self.process_jobs(owner)
-        folders_done = self.sync_all()
-        return {
-            "acquired": True,
-            "owner_id": owner,
-            "taken_over": taken_over,
-            "requeued_stale_jobs": requeued,
-            "jobs": jobs_done,
-            "folders": folders_done,
-        }
 
-    def watch_live(self, owner_id=None, *, stop_event=None):
+class BackgroundWorker:
+    def __init__(self, home, settings, *, default_space=None, owner_id=None):
+        self.home = Path(home)
+        self.settings = settings
+        self.default_space = default_space
+        self.owner_id = owner_id or uuid.uuid4().hex
+        self.ttl_seconds = float(settings["watch"]["lease_ttl_seconds"])
+        self.tick_seconds = self.ttl_seconds / RENEWALS_PER_TTL
+        self.stop_event = threading.Event()
+        self._thread = None
+        self._backup_retry_at = 0.0
+
+    def start(self):
+        self._thread = threading.Thread(target=self.run, name="gonlith-background", daemon=True)
+        self._thread.start()
+
+    def stop(self):
+        self.stop_event.set()
+        if self._thread is not None:
+            self._thread.join(timeout=self.settings["storage"]["busy_timeout_seconds"])
+
+    def run(self):
+        store = Store.open(self.home, self.settings)
+        lease = WorkerLease(store.connection)
+        try:
+            while not self.stop_event.is_set():
+                try:
+                    acquired, taken_over = lease.acquire(WATCHER_ROLE, self.owner_id, self.ttl_seconds)
+                    if acquired:
+                        self._hold(store, lease, taken_over)
+                except SyncInterrupted:
+                    continue
+                except Exception:
+                    LOGGER.exception("background worker failed; retrying")
+                self.stop_event.wait(self.tick_seconds)
+        finally:
+            lease.release(WATCHER_ROLE, self.owner_id)
+            store.close()
+
+    def _hold(self, store, lease, taken_over):
+        if taken_over:
+            JobQueue(store.connection).requeue_stale_running()
+        keep_alive = lease_keeper(lease, WATCHER_ROLE, self.owner_id, self.ttl_seconds, stop_event=self.stop_event)
+        while not self.stop_event.is_set():
+            keep_alive()
+            self._backup_if_due(store.connection)
+            if self._has_work(store.connection):
+                service = MemoryService(
+                    self.home, self.settings, session=self.owner_id, default_space=self.default_space
+                )
+                try:
+                    self._serve_folders(WatchManager(service), keep_alive)
+                finally:
+                    service.close()
+            else:
+                self.stop_event.wait(self.tick_seconds)
+
+    def _available_paths(self, connection):
+        return [row[0] for row in connection.execute("SELECT path FROM watch_folders ORDER BY id") if Path(row[0]).is_dir()]
+
+    def _has_work(self, connection):
+        pending = connection.execute("SELECT 1 FROM jobs WHERE status = 'pending' LIMIT 1").fetchone()
+        return pending is not None or bool(self._available_paths(connection))
+
+    def _backup_if_due(self, connection):
+        if time.monotonic() < self._backup_retry_at or not backup_due(self.home, connection, self.settings):
+            return
+        try:
+            create_backup(self.home, connection, self.settings)
+        except (WatchError, sqlite3.Error, OSError):
+            self._backup_retry_at = time.monotonic() + float(self.settings["storage"]["backup_interval_hours"]) * 3600
+            LOGGER.exception("automatic backup failed")
+
+    def _serve_folders(self, manager, keep_alive):
         from watchfiles import watch
 
-        owner = owner_id or uuid.uuid4().hex
-        ttl = float(self.service.settings["watch"]["lease_ttl_seconds"])
-        debounce_ms = int(self.service.settings["watch"]["debounce_ms"])
-        acquired, taken_over = self.lease.acquire("watcher", owner, ttl)
-        if not acquired:
-            raise WatchError("another background watcher currently holds the lease")
-        if taken_over:
-            self.jobs.requeue_stale_running()
-        try:
-            self.process_jobs(owner)
-            self.sync_all()
-            folders = self.list_folders()
-            if not folders:
+        manager.process_jobs(self.owner_id)
+        for result in manager.sync_all(keep_alive=keep_alive):
+            if "error" in result:
+                LOGGER.warning("%s", result["error"])
+        self._backup_if_due(manager.connection)
+        paths = self._available_paths(manager.connection)
+        if not paths:
+            return
+        catch_up = True
+        for changes in watch(
+            *paths,
+            debounce=int(self.settings["watch"]["debounce_ms"]),
+            rust_timeout=int(self.tick_seconds * 1000),
+            yield_on_timeout=True,
+            stop_event=self.stop_event,
+        ):
+            keep_alive()
+            manager.process_jobs(self.owner_id)
+            if changes or catch_up:
+                manager.sync_all(full=False, keep_alive=keep_alive)
+            catch_up = catch_up and bool(changes)
+            self._backup_if_due(manager.connection)
+            if self._available_paths(manager.connection) != paths:
                 return
-            paths = [folder["path"] for folder in folders]
-            for _changes in watch(*paths, debounce=debounce_ms, stop_event=stop_event):
-                still_held, _ = self.lease.acquire("watcher", owner, ttl)
-                if not still_held:
-                    break
-                self.process_jobs(owner)
-                self.sync_all()
-        finally:
-            self.lease.release("watcher", owner)

@@ -322,7 +322,7 @@ def watch_list(as_json: bool = typer.Option(False, "--json", help="Print watched
 
 @watch_app.command("sync")
 def watch_sync(as_json: bool = typer.Option(False, "--json", help="Print sync results as JSON.")):
-    """Run one lease-protected sync pass across all watched folders and queued jobs."""
+    """Fully sync every watched folder now (safe while the background worker is running)."""
     from gonlith.service import MemoryService
     from gonlith.watch import WatchManager
 
@@ -330,17 +330,23 @@ def watch_sync(as_json: bool = typer.Option(False, "--json", help="Print sync re
     settings = load_settings(home)
     service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
     try:
-        manager = WatchManager(service)
-        owner = uuid.uuid4().hex
-        result = manager.run_once(owner)
-        manager.lease.release("watcher", owner)
+        result = {"folders": WatchManager(service).sync_all()}
     finally:
         service.close()
     if as_json:
         json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
         sys.stdout.write("\n")
     else:
-        typer.echo(f"sync acquired={result['acquired']} folders={len(result['folders'])} jobs={len(result['jobs'])}")
+        for folder in result["folders"]:
+            if "error" in folder:
+                typer.echo(f"#{folder['folder_id']} skipped: {folder['error']}")
+            elif folder["in_progress"]:
+                typer.echo(f"#{folder['folder_id']} is already being synced by another Gonlith process")
+            else:
+                typer.echo(
+                    f"#{folder['folder_id']} added={folder['added']} updated={folder['updated']} "
+                    f"deleted={folder['deleted']} errors={len(folder['errors'])}"
+                )
 
 
 @watch_app.command("remove")
@@ -364,20 +370,11 @@ def watch_remove(folder_id: int = typer.Argument(..., help="Watch folder id to u
 
 @watch_app.command("run")
 def watch_run():
-    """Run the live watchfiles background worker holding the SQLite watcher lease."""
-    from gonlith.service import MemoryService
-    from gonlith.watch import WatchError, WatchManager
+    """Run the background worker in the foreground, without an MCP client or the management UI."""
+    from gonlith.watch import BackgroundWorker
 
     home = data_home()
-    settings = load_settings(home)
-    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
-    try:
-        WatchManager(service).watch_live()
-    except WatchError as error:
-        typer.echo(f"error: {error}", err=True)
-        raise typer.Exit(1) from error
-    finally:
-        service.close()
+    BackgroundWorker(home, load_settings(home), default_space=os.environ.get(SPACE_ENV)).run()
 
 
 @app.command()
@@ -385,13 +382,19 @@ def serve():
     """Run the MCP server over stdio (used by MCP clients)."""
     from gonlith.server import build_server
     from gonlith.service import MemoryService
+    from gonlith.watch import BackgroundWorker
 
     home = data_home()
     settings = load_settings(home)
     service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    worker = BackgroundWorker(home, settings) if settings["watch"]["background"] else None
+    if worker is not None:
+        worker.start()
     try:
         build_server(service, settings).run("stdio")
     finally:
+        if worker is not None:
+            worker.stop()
         service.close()
 
 

@@ -63,3 +63,4 @@
 | 2026-11-21 | `remember`의 `category`·`source`는 설정 목록 기반 enum으로 도구 스키마에 노출 (로컬 모델 도구 오류 5→0) | `docs/measurements/s2-mcp-core.md` §4 |
 | 2026-12-03 | **D13** S3 관리 화면: 빌드 없는 정적 HTML·JS를 공용 자산으로 설계해 localhost 웹 화면과 MCP Apps(`io.modelcontextprotocol/ui`, `ui://`)를 동시 제공. 미지원 클라이언트는 텍스트 + localhost 자동 폴백 | 사용자 결정, `docs/design.md` §12.1, `docs/research.md` §11.1 |
 | 2026-12-03 | **D14** S7 한국어 검색 후보군: `fastembed`·`model2vec`·`sqlite-vec`에 더해 `KURE-v2`·`KURE-v3`·`KURE-Reranker`·`Qwen3-Embedding/Reranker-0.6B`·`zvec`을 측정 후보에 포함 (S7 착수 시 Python 3.14 호환 확인 후 실측) | 사용자 결정, `docs/design.md` §9, `docs/research.md` §11.3 |
+| 2026-12-23 | 감시·백업은 MCP 서버와 관리 화면이 켜질 때 자동 실행(`watch.background`), 백업은 24시간마다. 감시기는 자기가 수집했고 다른 감시 파일이 쓰지 않는 문서만 휴지통으로 보냄 | `docs/design.md` §6, §8.4, `docs/measurements/s6-watch-backup.md` §6 |

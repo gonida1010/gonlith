@@ -690,6 +690,18 @@ class IngestProblemStore:
             for row in rows
         ]
 
+    def clear(self, source_uri):
+        if self.connection.execute("SELECT 1 FROM ingest_problems WHERE source_uri = ?", (source_uri,)).fetchone() is None:
+            return
+        cursor = self.connection.cursor()
+        cursor.execute("BEGIN IMMEDIATE")
+        try:
+            cursor.execute("DELETE FROM ingest_problems WHERE source_uri = ?", (source_uri,))
+            cursor.execute("COMMIT")
+        except BaseException:
+            cursor.execute("ROLLBACK")
+            raise
+
     def resolve(self, problem_id):
         cursor = self.connection.cursor()
         cursor.execute("BEGIN IMMEDIATE")

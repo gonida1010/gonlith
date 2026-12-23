@@ -201,5 +201,5 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | `doc_chunks`, `chunk_fts` | `chunk_id`, `doc_position`, `chunk_index`, `heading_path`, `text` / FTS5 다중 컬럼 | 수집 문서 조각과 Contextual Chunking 파생 색인 (`docs/design.md` §8.2). `contents`에서 언제든 재구축 가능 |
 | `ingest_problems` | `id`, `source_uri`, `reason`, `needs_ocr`, `created_at` | 실패했거나 스캔 PDF(`docling` 권장)로 분류된 수집 문제 목록 (`docs/design.md` §8.2) |
 | `mcp_tasks` | `task_id`, `status`, `status_message`, `result_json`, `created_at`, `updated_at` | `io.modelcontextprotocol/tasks` 비동기 작업 상태 영속 표 (`docs/design.md` §11.1) |
-| `worker_lease`, `jobs` | `role`, `owner_id`, `pid`, `expires_at` / `id`, `kind`, `payload_json`, `status`, `attempts`, `error` | SQLite `BEGIN IMMEDIATE` 기반 만료형 백그라운드 담당 리스(lease)와 영속 작업 큐 (`docs/design.md` §6) |
+| `worker_lease`, `jobs` | `role`, `owner_id`, `pid`, `expires_at` / `id`, `kind`, `payload_json`, `status`, `attempts`, `error` | SQLite `BEGIN IMMEDIATE` 기반 만료형 백그라운드 담당 리스(`role = watcher`)·폴더별 동기화 리스(`role = sync:<폴더 id>`)와 영속 작업 큐 (`docs/design.md` §6) |
 | `watch_folders`, `watched_files` | `id`, `path`, `space`, `include_extensions`, `exclude_patterns` / `folder_id`, `file_path`, `raw_hash`, `doc_position`, `mtime_ns` | 감시 폴더 등록과 파일 해시·문서 매핑 파생 표 (`docs/design.md` §8.4) |

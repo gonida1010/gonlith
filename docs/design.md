@@ -106,8 +106,10 @@
 ```
 
 * **하나의 저장소, 여러 클라이언트:** 클라이언트마다 서버 프로세스가 떠도 같은 데이터 폴더를 쓴다. 확인: 16개 프로세스 동시 쓰기에서 유실 0 (`docs/measurements/s1-record-layer.md` §4). 중복 기억 검사와 휴지통(`archive`) 대상 활성 여부 검사는 모두 SQLite `BEGIN IMMEDIATE` 트랜잭션 안에서 원자적으로 수행해 다중 프로세스 경합(TOCTOU)을 막는다.
-* **백그라운드 작업**(폴더 감시·수집·유휴 정리)은 한 프로세스만 맡는다. 단순 잠금 파일의 비정상 종료 잔존(stale lock) 위험을 피하기 위해 SQLite `BEGIN IMMEDIATE` 기반 만료형 리스(`worker_lease`)와 영속 작업 큐(`jobs`)로 담당을 선출·인계한다 (판단, S6에서 시험).
-* **저장소 운영 내구성:** WAL 자동 체크포인트(`storage.wal_autocheckpoint_pages`)로 WAL 무한 증가를 막고, S6에서 `VACUUM INTO` 자동 스냅샷 백업(`storage.backup_keep_count` 세대 보관)을 제공한다.
+* **백그라운드 작업**(폴더 감시·수집·유휴 정리)은 한 프로세스만 맡는다. 단순 잠금 파일의 비정상 종료 잔존(stale lock) 위험을 피하기 위해 SQLite `BEGIN IMMEDIATE` 기반 만료형 리스(`worker_lease`)와 영속 작업 큐(`jobs`)로 담당을 선출·인계한다 (확인, `docs/measurements/s6-watch-backup.md` §3, §6).
+  * MCP 서버(`gonlith serve`)와 관리 화면이 켜지면 담당 스레드가 함께 시작한다. 사용자가 따로 켤 것은 없다. 여러 개가 켜져 있으면 하나만 일하고 나머지는 대기하다 이어받는다. 끄려면 `watch.background = false`.
+  * 켜져 있는 Gonlith가 하나도 없으면 감시·백업도 멈춘다. 다음에 켜질 때 밀린 변경을 한 번에 반영한다.
+* **저장소 운영 내구성:** WAL 자동 체크포인트(`storage.wal_autocheckpoint_pages`)로 WAL 무한 증가를 막고, 백그라운드 담당이 `storage.backup_interval_hours`마다 `VACUUM INTO` 스냅샷을 만들고 재생 검증을 통과한 것만 남긴다(`storage.backup_keep_count` 세대 보관). 마지막 백업 뒤 바뀐 기록이 없으면 건너뛴다.
 * **데이터 폴더:** OS 표준 위치(`platformdirs`). `GONLITH_HOME`으로 바꿀 수 있다. iCloud·Dropbox 같은 동기화 폴더 안이면 경고한다(SQLite WAL 손상 위험).
 
 ## 7. 데이터 모델
@@ -214,6 +216,11 @@
 * 파일 추가·변경·삭제를 감지해 반영한다. 감시는 `watchfiles`로 한다. 원본 삭제는 휴지통으로 처리한다.
 * 포함·제외 규칙(확장자, `.git` 같은 폴더)은 폴더별 설정이다.
 * 처음 등록할 때 파일 수와 예상 시간을 보여 주고 시작한다.
+* **자료를 잃지 않는 규칙:**
+  * 수정된 파일은 새 내용 수집에 성공한 뒤에만 옛 문서를 휴지통으로 보낸다. 실패하면 옛 문서를 그대로 두고 "수집 문제"에 표시한다.
+  * 내용이 같은 파일이 하나라도 남아 있으면 그 문서를 버리지 않는다. 이름 변경·이동도 여기에 해당한다. 문서의 출처 경로는 처음 수집한 경로로 남는다.
+  * 감시가 아니라 사용자가 직접 넣은 문서는 버리지 않는다.
+  * 폴더가 없거나 읽을 수 없으면 삭제로 보지 않고 건너뛴다. 다른 폴더는 계속 반영한다.
 
 ### 8.5 음성과 대화 기록
 
@@ -510,7 +517,7 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | S4 | `setup` 마법사·`doctor`·자동 연결 (완료) | 수동 편집 0, 1명령/1클릭 연결, 라이브 stdio 기동+프로브 p50 311 ms (`docs/measurements/s4-setup-doctor.md`) |
 | S5 | 문서 수집 1차 (완료): 끌어다 놓기·`add`·`ingest`(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(`docling`), md/txt/pdf/docx/웹, 조각·검색 | 형식별 수집 100%, 맥락 머리말 R@5 0.083→1.000, 콜드 기동 p50 315 ms (`docs/measurements/s5-document-ingest.md`) |
 | S5b | 음성·대본 수집 (대본·대화 내보내기·ASR 어댑터 완료; 선택 음성 CER 실측은 데이터 내려받기 확인 후, §8.5) | 대본·ChatGPT/Claude 내보내기·원본 미보관 회귀 100% (`docs/measurements/s5-document-ingest.md` §4); 한국어 CER은 FLEURS·MagicHub 내려받기 후 측정 |
-| S6 | 감시 폴더·재수집, SQLite 리스 백그라운드 담당·`jobs` 큐·`VACUUM INTO` 자동 백업 (완료) | 추가·수정·삭제 반영 100%(`watchfiles` p50 131.9 ms), 만료 리스 인계·작업 재큐잉 100%, `VACUUM INTO`+`replay` 검증 p50 13.7 ms (`docs/measurements/s6-watch-backup.md`) |
+| S6 | 감시 폴더·재수집, SQLite 리스 백그라운드 담당·`jobs` 큐·`VACUUM INTO` 자동 백업 (완료) | 추가·수정·삭제 반영 100%(`watchfiles` p50 131.9 ms), 자료 유실 경로 회귀 시험·변이 18/18, 자동 실행 콜드 기동 +32 ms, `VACUUM INTO`+`replay` 검증 p50 13.7 ms (`docs/measurements/s6-watch-backup.md`) |
 | S7 | 한국어·하이브리드(RRF)·리랭커 검색 측정, 임베딩·벡터 백엔드 선택 (D14: `KURE-v2/v3`·`Qwen3-0.6B`·`fastembed`·`model2vec`·`sqlite-vec`·`zvec`) | 평가셋 Recall@5·nDCG@10 (S2 기준선 대비), 설치 크기·지연 |
 | S8 | 정리 제안(사람 처리): 중복·충돌·오래됨·미분류 | 제안 정밀도·재현율 |
 | S9 | 정리 AI 처리자(로컬·연결된 AI)·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기, 대화 정리(요약·사실 추출) | 사람 판정과 일치율, 되돌리기 성공 100%, 대화에서 뽑은 사실의 정확도 |
