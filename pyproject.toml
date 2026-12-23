@@ -15,6 +15,7 @@ dependencies = [
     "markitdown[docx]>=0.1.9",
     "mcp>=2.3",
     "platformdirs>=4.14",
+    "pydantic>=2.14",
     "pypdf>=7.1",
     "starlette>=1.10",
     "tokenizers>=0.22,<1",

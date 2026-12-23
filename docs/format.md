@@ -90,6 +90,7 @@
 | `source` | `"conversation"`·`"tool_output"`·`"web"`·`"file"`·`"user_typed"`·`"unknown"` 중 하나 | 쓰는 쪽이 밝힌 값 |
 | `derived_from` | 정수 배열 | 이 항목보다 앞선 `memory` 또는 `document` 위치들. 오름차순, 중복 없음 |
 | `tags` | 문자열 배열 | 비어 있지 않은 문자열, 정렬·중복 없음 |
+| `search_words` (선택) | 문자열 배열 | 나중에 찾을 때 쓸 말 (`docs/design.md` §9). 화면에는 보이지 않음. 없으면 필드를 쓰지 않음. 있으면 하나 이상, 비어 있지 않은 문자열, 정렬·중복 없음 |
 
 * `origin`은 저장하지 않는다. 재생할 때 `source`에서 계산한다: `tool_output`·`web`·`file`이면 `external`, 그 밖은 `own` (`docs/design.md` §14.2).
 
@@ -119,6 +120,7 @@
 | `valid_from` | `instant` 또는 `null` | 수정 후 유효 시작 |
 | `valid_to` | `instant` 또는 `null` | 수정 후 유효 끝 (`memory`와 동일한 비교 규칙) |
 | `tags` | 문자열 배열 | 비어 있지 않은 문자열, 정렬·중복 없음 |
+| `search_words` (선택) | 문자열 배열 | 나중에 찾을 때 쓸 말 (`docs/design.md` §9). 내용이 바뀌고 새로 주지 않으면 비움. 없으면 필드를 쓰지 않음. 있으면 하나 이상, 비어 있지 않은 문자열, 정렬·중복 없음 |
 | `pinned` | 불리언 | 중요 표시 여부 (`memory` 생성 시 기본값 `false`) |
 | `recorded_at` | `timestamp` | 참고값 |
 | `writer` | `"agent"` 또는 `"human"` | |
@@ -194,9 +196,9 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | :--- | :--- | :--- |
 | `log` | `position INTEGER PRIMARY KEY`, `entry BLOB NOT NULL` | `UPDATE`·`DELETE` 거부 트리거 (실수 방지용, 보안 장치 아님) |
 | `contents` | `position INTEGER PRIMARY KEY`, `salt BLOB NOT NULL`, `content BLOB NOT NULL` | 진짜 삭제(S11) 때 행을 지움 |
-| `search_fts` | FTS5 `content_tokens`, `tags_tokens`, `category_tokens`, `space UNINDEXED`, rowid = 위치 | 다중 컬럼 BM25F 파생 색인. 활성 기억만. 로그 루트·스키마·토크나이저가 어긋나면 다시 만듦 |
+| `search_fts` | FTS5 `content_tokens`, `tags_tokens`(꼬리표와 `search_words`), `category_tokens`, `space UNINDEXED`, rowid = 위치 | 다중 컬럼 BM25F 파생 색인. 활성 기억만. 로그 루트·스키마·토크나이저가 어긋나면 다시 만듦 |
 | `dedup` | `space`, `norm_hash`, `position` | 완전 중복 확인용 파생 표 (NFKC·대소문자·공백 정규화 해시). `append_memory` 트랜잭션 안에서 원자적으로 중복 확인 |
-| `index_meta` | `key`, `value` | 색인의 토크나이저 이름·스키마 판·로그 크기·로그 루트 |
+| `index_meta` | `key`, `value` | 색인의 토크나이저 이름·스키마 판·문서 나누기 규칙(`chunker`)·로그 크기·로그 루트 |
 | `mirror_manifest` | `rel_path TEXT PRIMARY KEY`, `sha256 TEXT NOT NULL` | Markdown 거울 폴더(§7.4)의 마지막 생성 파일 해시. 사용자가 수동 수정한 거울 파일을 덮어쓰기 전에 감지해 수집함(`inbox`)에 보관하는 용도 |
 | `doc_chunks`, `chunk_fts` | `chunk_id`, `doc_position`, `chunk_index`, `heading_path`, `text` / FTS5 다중 컬럼 | 수집 문서 조각과 Contextual Chunking 파생 색인 (`docs/design.md` §8.2). `contents`에서 언제든 재구축 가능 |
 | `ingest_problems` | `id`, `source_uri`, `reason`, `needs_ocr`, `created_at` | 실패했거나 스캔 PDF(`docling` 권장)로 분류된 수집 문제 목록 (`docs/design.md` §8.2) |

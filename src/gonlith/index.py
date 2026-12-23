@@ -52,8 +52,9 @@ def _match_expression(tokens):
 
 
 class SearchIndex:
-    def __init__(self, connection, tokenizer_name, bm25_weights=(1.0, 1.5, 0.5)):
+    def __init__(self, connection, tokenizer_name, bm25_weights=(1.0, 1.5, 0.5), chunker=""):
         self.connection = connection
+        self.chunker = chunker
         self.tokenizer_name = tokenizer_name
         self.bm25_weights = tuple(float(weight) for weight in bm25_weights)
         if len(self.bm25_weights) != 3:
@@ -107,6 +108,9 @@ class SearchIndex:
             and self._meta("root") == root_hex
         )
 
+    def chunks_current(self):
+        return self._meta("chunker") == self.chunker
+
     def rebuild(self, memories, read_content, root_hex, log_size=0):
         rows = [(position, read_content(position)) for position in sorted(memories)]
         cursor = self.connection.cursor()
@@ -122,7 +126,7 @@ class SearchIndex:
                         position,
                         memory["space"],
                         content,
-                        tags=memory.get("tags", ()),
+                        tags=[*memory.get("tags", ()), *memory.get("search_words", ())],
                         category=memory.get("category", ""),
                     )
             self._set_meta(cursor, "tokenizer", self.tokenizer_name)
@@ -276,6 +280,7 @@ class SearchIndex:
                             chunk["chunk_index"],
                         ),
                     )
+            self._set_meta(cursor, "chunker", self.chunker)
             self._update_root_monotonic(cursor, root_hex, log_size)
             cursor.execute("COMMIT")
         except BaseException:

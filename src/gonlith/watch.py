@@ -660,7 +660,7 @@ class BackgroundWorker:
     def stop(self):
         self.stop_event.set()
         if self._thread is not None:
-            self._thread.join(timeout=self.settings["storage"]["busy_timeout_seconds"])
+            self._thread.join(timeout=self.settings["watch"]["stop_wait_seconds"])
 
     def run(self):
         store = Store.open(self.home, self.settings)

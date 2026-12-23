@@ -117,6 +117,7 @@ class Store:
         source,
         derived_from,
         tags,
+        search_words=(),
         check_dedup_hash=None,
     ):
         if not isinstance(content, str) or content == "":
@@ -139,6 +140,7 @@ class Store:
             source=source,
             derived_from=derived_from,
             tags=tags,
+            search_words=search_words,
         )
 
         def work(cursor):
@@ -212,6 +214,7 @@ class Store:
         client,
         session,
         reason,
+        search_words=(),
         dedup_norm_hash=None,
     ):
         if not isinstance(content, str) or content == "":
@@ -235,6 +238,7 @@ class Store:
             client=client,
             session=session,
             reason=reason,
+            search_words=search_words,
         )
 
         def work(cursor):

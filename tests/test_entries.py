@@ -135,3 +135,14 @@ def test_genesis_only_at_position_zero():
     with pytest.raises(EntryError):
         entries.validate(disguised, 0)
 
+
+def test_search_words_are_optional_so_older_logs_stay_valid():
+    assert "search_words" not in memory()
+    entries.validate(memory(), 5)
+    entries.validate(memory(search_words=["직업", "하는 일"]), 5)
+
+
+@pytest.mark.parametrize("words", [[], [""], ["나", "가"], ["가", "가"], "직업", None, [1]])
+def test_invalid_search_words_are_rejected(words):
+    with pytest.raises(EntryError):
+        entries.validate(memory(search_words=words), 5)

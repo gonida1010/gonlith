@@ -1,4 +1,4 @@
-# 문서 수집기: 파일·웹(SSRF 차단) 수집, md/txt/pdf/docx/HTML→Markdown 변환, 스캔 PDF 감지(docling 유도), Contextual Chunking, 원본 해시 보관 (docs/design.md §8.2, §8.3)
+# 문서 수집기: 파일·웹(SSRF 차단) 수집, md/txt/pdf/docx/HTML→Markdown 변환, 스캔 PDF 감지(docling 유도), 원본 해시 보관 (docs/design.md §8.2, §8.3)
 from datetime import datetime, timezone
 import hashlib
 import io
@@ -16,8 +16,8 @@ from urllib.parse import urlparse
 import urllib.request
 
 from gonlith import entries
+from gonlith.chunking import HEADING_RE
 
-HEADING_RE = re.compile(r"^(#{1,6})\s+(.+?)\s*#*$")
 HTML_TITLE_RE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 SRT_TIME_RE = re.compile(r"^(\d{2}:\d{2}:\d{2})[,.]\d{3}\s*-->\s*(\d{2}:\d{2}:\d{2})[,.]\d{3}")
 VTT_VOICE_RE = re.compile(r"<v(?:\.[^>\s]+)?\s+([^>]+)>", re.IGNORECASE)
@@ -577,82 +577,6 @@ def extract_markdown(raw_bytes, source_uri, settings, *, media_type=None, use_oc
     if ext in (".html", ".htm") or "html" in guessed or is_url(source_uri):
         return _extract_html(raw_bytes, source_uri)
     raise IngestError(f"unsupported document format: {ext or guessed}")
-
-
-def _split_text_segments(text, max_chars, overlap_chars):
-    if len(text) <= max_chars:
-        return [text]
-    paragraphs = [p.strip() for p in re.split(r"\n\s*\n", text) if p.strip()]
-    segments, current = [], ""
-    for para in paragraphs:
-        if len(para) > max_chars:
-            if current:
-                segments.append(current)
-                current = ""
-            step = max(1, max_chars - overlap_chars)
-            for start in range(0, len(para), step):
-                piece = para[start : start + max_chars].strip()
-                if piece:
-                    segments.append(piece)
-                if start + max_chars >= len(para):
-                    break
-            continue
-        candidate = f"{current}\n\n{para}" if current else para
-        if len(candidate) <= max_chars:
-            current = candidate
-        else:
-            if current:
-                segments.append(current)
-            tail = current[-overlap_chars:].strip() if overlap_chars and current else ""
-            current = f"{tail}\n\n{para}".strip() if tail and len(tail) + len(para) + 2 <= max_chars else para
-    if current:
-        segments.append(current)
-    return segments
-
-
-def chunk_markdown(title, markdown, *, max_chars=1200, overlap_chars=150, contextual_headers=True):
-    sections = []
-    heading_stack = []
-    buf = []
-
-    def flush():
-        body = "\n".join(buf).strip()
-        buf.clear()
-        if not body:
-            return
-        path_parts = [title, *[h for _, h in heading_stack if h != title]]
-        sections.append((" > ".join(path_parts), body))
-
-    for line in markdown.splitlines():
-        match = HEADING_RE.match(line.strip())
-        if match:
-            flush()
-            level = len(match.group(1))
-            heading = match.group(2).strip()
-            while heading_stack and heading_stack[-1][0] >= level:
-                heading_stack.pop()
-            heading_stack.append((level, heading))
-        else:
-            buf.append(line)
-    flush()
-
-    if not sections and markdown.strip():
-        sections.append((title, markdown.strip()))
-
-    chunks = []
-    for heading_path, body in sections:
-        prefix = f"[{heading_path}]\n" if contextual_headers else ""
-        budget = max(200, max_chars - len(prefix))
-        for seg in _split_text_segments(body, budget, min(overlap_chars, budget // 3)):
-            chunks.append(
-                {
-                    "chunk_index": len(chunks),
-                    "heading_path": heading_path,
-                    "raw_text": seg,
-                    "text": f"{prefix}{seg}",
-                }
-            )
-    return chunks
 
 
 class IngestProblemStore:

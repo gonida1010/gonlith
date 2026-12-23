@@ -7,7 +7,7 @@
 | :--- | :--- | :--- | :--- |
 | `storage.database_file` | `gonlith.db` | 이름일 뿐 동작에 영향 없음 | — |
 | `storage.checkpoint_file` | `checkpoint.txt` | 기본 모드 무결성 대조용 체크포인트 파일 (`docs/format.md` §5, `docs/design.md` §13.2) | — |
-| `storage.busy_timeout_seconds` | `5.0` | Python `sqlite3.connect`의 문서화된 기본 `timeout` 값 ([docs.python.org](https://docs.python.org/3/library/sqlite3.html#sqlite3.connect)) | 확인: 16개 프로세스 동시 쓰기 최대 대기 302.9 ms로 여유 충분 (`docs/measurements/s1-record-layer.md` §4) |
+| `storage.busy_timeout_seconds` | `30.0` | 다른 프로세스의 쓰기가 끝나기를 기다리는 시간. 5초에서는 48개 프로세스가 쉬지 않고 쓸 때 저장이 실패했고, 30초에서는 실패가 없었다 | 확인: `docs/measurements/s1-record-layer.md` §4 |
 | `storage.fullfsync` | `true` | 켜면 저장 p50 3.9 ms, 끄면 0.09 ms. macOS `fsync`는 드라이브 캐시를 비우지 않아 전원 차단 시 마지막 저장이 사라질 수 있음 (`docs/measurements/s2-mcp-core.md` §2) | — |
 | `storage.wal_autocheckpoint_pages` | `1000` | SQLite 문서 기본값([sqlite.org/pragma.html#pragma_wal_autocheckpoint](https://www.sqlite.org/pragma.html#pragma_wal_autocheckpoint)). WAL 무한 증가 방지 | S6 장기 실행 관찰 |
 | `storage.backup_keep_count` | `5` | `VACUUM INTO` 자동 스냅샷 보관 세대 수 (S6 적용, 디스크 사용량 제한) | S6 |
@@ -15,6 +15,7 @@
 | `storage.backup_interval_hours` | `24` | 하루 한 번. `backup_keep_count` 5와 합쳐 사용한 날 기준 최근 5일치를 되돌릴 수 있음. `0`이면 자동 백업 끔 (`docs/design.md` §6) | 저장소가 커지면 디스크 사용량 확인 |
 | `watch.background` | `true` | MCP 서버·관리 화면이 켜질 때 감시·백업을 자동 실행. 콜드 기동 p50 +32 ms (`docs/measurements/s6-watch-backup.md` §6) | — |
 | `watch.lease_ttl_seconds` | `30.0` | SQLite 백그라운드 담당 리스 만료 시간 (`docs/design.md` §6). 비정상 종료 후 자동 인계 기준. 담당은 이 시간의 1/3마다 갱신하며, 새로 등록한 폴더도 이 주기 안에 감시 시작 | S6 실측 |
+| `watch.stop_wait_seconds` | `5.0` | 종료할 때 백그라운드 담당이 하던 일을 마치기를 기다리는 시간. 넘으면 기다리지 않고 종료하는 판단값 | 실사용 |
 | `watch.debounce_ms` | `500` | `watchfiles` 변경 묶음 대기 시간(ms). 연속 저장 중 중복 재수집 방지 (`docs/design.md` §8.4) | S6 실측 |
 | `watch.include_extensions` | `[".md", ".markdown", ".txt", ".pdf", ".docx", ".html", ".htm", ".srt", ".vtt"]` | 감시 폴더 기본 수집 확장자 목록 (`docs/design.md` §8.4) | — |
 | `watch.exclude_patterns` | `[".git", ".obsidian", ".trash", "node_modules", "__pycache__", ".venv", ".DS_Store"]` | 감시 폴더 기본 제외 경로·폴더 패턴 (`docs/design.md` §8.4) | — |
@@ -30,8 +31,7 @@
 | `setup.backup_suffix` | `.gonlith.bak` | 클라이언트 설정 파일 수정 전 백업 파일 접미사 (`docs/design.md` §11.4) | — |
 | `src/gonlith/clients.toml` | 클라이언트 6종 경로·형식·호환표 | 자주 바뀌는 클라이언트별 설정 경로·로컬/외부 구분을 코드가 아닌 데이터 파일에 외부화 (`docs/design.md` §11.4, 확인일 2026-12-04) | 클라이언트 업데이트 시 |
 | `ingest.blobs_dir` | `blobs` | 업로드·수집 원본 파일의 내용 해시(`raw_hash`) 사본 저장 폴더 (`docs/design.md` §8.2) | — |
-| `ingest.chunk_max_chars` | `1200` | 문서 조각 최대 글자 수 (제목·문단 경계 분할 기준, S5 A/B 측정) | 실제 한국어 PDF 측정 (V11) |
-| `ingest.chunk_overlap_chars` | `150` | 인접 문서 조각 겹침 글자 수 | 실제 한국어 PDF 측정 (V11) |
+| `ingest.chunk_max_chars` | `600` | 문서 조각 최대 글자 수. 300·600·1,200자 비교에서 선택 (`docs/measurements/s9-storage-and-judging.md` §1). 바꾸면 문서 색인을 자동으로 다시 만듦 | 실제 한국어 PDF 측정 (V11) |
 | `ingest.contextual_headers` | `true` | Contextual Chunking(`[문서 제목 > 상위 헤딩 경로]` 머리말 자동 결합, `docs/design.md` §8.2) | S5 A/B 측정으로 검증 |
 | `ingest.pdf_min_chars_per_page` | `40` | PDF 페이지당 평균 추출 글자 수 임계값. 미만이면 스캔·복잡 표 PDF로 자동 분류해 `docling` 재추출 제안 (`docs/design.md` §8.2) | V11 PDF 묶음 측정 |
 | `ingest.web_max_bytes` | `5242880` | 웹 수집 본문 최대 크기 (5 MiB, `docs/design.md` §8.3) | — |
@@ -84,6 +84,8 @@
 | `limits.max_content_chars` | `50000` | `search.max_output_chars`와 동일 상한. 단일 기억이 출력 예산 전체를 차지하거나 비정상 대용량 주입을 막음 (`docs/design.md` §14.2) | S5 문서 본문과 별도 구분 |
 | `limits.max_writes_per_session` | `100` | 세션당 AI 자동 저장 상한 (`docs/design.md` §14.2). 정상 대화 저장 여유를 두면서 반복 폭주·대량 주입 차단 | 실사용·하네스 관찰 |
 | `limits.max_writes_per_hour` | `300` | 시간당 AI 자동 저장 상한 (`docs/design.md` §14.2). 다중 세션 반복 주입 차단 | 실사용·하네스 관찰 |
+| `limits.max_search_words` | `8` | 기억 하나에 붙는 찾기용 낱말 수 상한. 안내는 3~5개(`docs/measurements/s9-storage-and-judging.md` §5), 여유를 둔 판단값 | 실사용 |
+| `limits.max_search_word_chars` | `60` | 찾기용 낱말 하나의 글자 수 상한. 넘으면 버림. 긴 문장으로 검색을 어지럽히지 못하게 하는 판단값 | 실사용 |
 | `profile.max_memories_per_category` | `5` | `gonlith://profile/{space}` 분류별 표시 기억 수 상한. 세션 시작 컨텍스트 과다 점유 방지 (`docs/design.md` §11.1) | S2 반복 하네스 토큰 절감 측정 |
 | `profile.max_output_chars` | `8000` | `gonlith://profile/{space}` 전체 글자 수 상한 (출력 예산의 약 1/6, 2~3천 토큰 수준 유지) | S2 반복 하네스 측정 |
 | `memory.default_category`, `memory.categories` | `fact`, 8종 | `docs/design.md` §7.2 분류 목록 | — |

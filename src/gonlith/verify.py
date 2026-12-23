@@ -263,6 +263,7 @@ def _apply(state, store, position, entry):
         target["space"] = body["space"]
         target["category"] = body["category"]
         target["tags"] = list(body["tags"])
+        target["search_words"] = list(body.get("search_words", ()))
         target["valid_from"] = body["valid_from"]
         target["valid_to"] = body["valid_to"]
         target["pinned"] = body["pinned"]
@@ -276,6 +277,7 @@ def _apply(state, store, position, entry):
                 "space": body["space"],
                 "category": body["category"],
                 "tags": list(body["tags"]),
+                "search_words": list(body.get("search_words", ())),
                 "valid_from": body["valid_from"],
                 "valid_to": body["valid_to"],
                 "pinned": body["pinned"],
@@ -308,6 +310,7 @@ def _apply(state, store, position, entry):
             return
     memory = dict(
         body,
+        search_words=list(body.get("search_words", ())),
         position=position,
         content_position=position,
         integrity="ok",
@@ -328,6 +331,7 @@ def _apply(state, store, position, entry):
             "space": body["space"],
             "category": body["category"],
             "tags": list(body["tags"]),
+            "search_words": list(body.get("search_words", ())),
             "valid_from": body["valid_from"],
             "valid_to": body["valid_to"],
             "pinned": False,

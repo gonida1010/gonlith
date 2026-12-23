@@ -117,4 +117,4 @@
 * KURE-v2가 Belebele·Ko-StrategyQA와 비슷한 데이터로 학습됐을 수 있어 공개 데이터 점수는 실제보다 높을 수 있다.
 * 관리 화면의 "뜻으로 찾기" 카드는 화면 스크립트를 Node에서 돌려 확인했고, 실제 브라우저에서는 눌러 보지 않았다.
 * 속도는 M5 Max에서만 쟀다. 저사양 노트북·Windows·Linux는 재지 않았다.
-* `ingest.chunk_max_chars`·`chunk_overlap_chars`는 다시 재지 않았다. 기본 조각(1,200자)은 창 크기(1,024 토큰)를 넘으면 창을 나눠 색인하므로 잘리지 않는다.
+* `ingest.chunk_max_chars`·`chunk_overlap_chars`는 다시 재지 않았다(이후 `docs/measurements/s9-storage-and-judging.md` §1에서 측정, 겹침은 없앰). 기본 조각(1,200자)은 창 크기(1,024 토큰)를 넘으면 창을 나눠 색인하므로 잘리지 않는다.

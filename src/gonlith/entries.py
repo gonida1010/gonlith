@@ -77,6 +77,7 @@ DOCUMENT_FIELDS = frozenset(
         "session",
     }
 )
+OPTIONAL_FIELDS = frozenset({"search_words"})
 EXTERNAL_SOURCES = frozenset({"tool_output", "web", "file"})
 
 
@@ -174,10 +175,10 @@ def _is_position(value):
     return isinstance(value, int) and not isinstance(value, bool) and value >= 0
 
 
-def _require_fields(body, fields):
-    if set(body) != fields:
+def _require_fields(body, fields, optional=frozenset()):
+    if set(body) - optional != fields:
         missing = sorted(fields - set(body))
-        unknown = sorted(set(body) - fields)
+        unknown = sorted(set(body) - fields - optional)
         raise EntryError(f"field mismatch: missing {missing}, unknown {unknown}")
 
 
@@ -226,8 +227,17 @@ def _validate_valid_time(valid_from, valid_to):
             raise EntryError("valid_from must be before valid_to")
 
 
+def _validate_search_words(body):
+    if "search_words" not in body:
+        return
+    words = body["search_words"]
+    if not isinstance(words, list) or not words or not all(_is_nonempty_text(word) for word in words) or words != sorted(set(words)):
+        raise EntryError("search_words must be a non-empty sorted list of unique non-empty strings")
+
+
 def _validate_memory(body, position):
-    _require_fields(body, MEMORY_FIELDS)
+    _require_fields(body, MEMORY_FIELDS, OPTIONAL_FIELDS)
+    _validate_search_words(body)
     for name in ("space", "category"):
         if not _is_nonempty_text(body[name]):
             raise EntryError(f"{name} must be a non-empty string")
@@ -268,7 +278,8 @@ def _validate_archive(body, position):
 
 
 def _validate_revise(body, position):
-    _require_fields(body, REVISE_FIELDS)
+    _require_fields(body, REVISE_FIELDS, OPTIONAL_FIELDS)
+    _validate_search_words(body)
     if not _is_position(body["target"]) or not 0 < body["target"] < position:
         raise EntryError("revise target must be an earlier entry")
     for name in ("space", "category"):
@@ -344,8 +355,14 @@ def origin_of(source):
     return "external" if source in EXTERNAL_SOURCES else "own"
 
 
-def memory_body(*, space, category, digest, valid_from, valid_to, recorded_at, writer, client, session, source, derived_from, tags):
-    return {
+def _with_search_words(body, words):
+    return body | {"search_words": sorted(set(words))} if words else body
+
+
+def memory_body(
+    *, space, category, digest, valid_from, valid_to, recorded_at, writer, client, session, source, derived_from, tags, search_words=()
+):
+    body = {
         "kind": "memory",
         "space": space,
         "category": category,
@@ -360,6 +377,7 @@ def memory_body(*, space, category, digest, valid_from, valid_to, recorded_at, w
         "derived_from": list(derived_from),
         "tags": sorted(set(tags)),
     }
+    return _with_search_words(body, search_words)
 
 
 def archive_body(*, target, recorded_at, writer, client, session, reason):
@@ -389,8 +407,9 @@ def revise_body(
     client,
     session,
     reason,
+    search_words=(),
 ):
-    return {
+    body = {
         "kind": "revise",
         "target": target,
         "space": space,
@@ -406,6 +425,7 @@ def revise_body(
         "session": session,
         "reason": reason,
     }
+    return _with_search_words(body, search_words)
 
 
 def restore_body(*, target, recorded_at, writer, client, session, reason):

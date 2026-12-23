@@ -11,7 +11,8 @@ from typer.testing import CliRunner
 
 from gonlith.cli import app as cli_app
 from gonlith.config import load_settings
-from gonlith.ingest import IngestError, chunk_markdown, validate_url
+from gonlith.chunking import chunk_markdown
+from gonlith.ingest import IngestError, validate_url
 from gonlith.server import build_server
 from gonlith.service import MemoryService, ServiceError
 from gonlith.web import create_web_app
@@ -77,7 +78,7 @@ def _make_minimal_docx_bytes(paragraph_text):
 
 def test_contextual_chunking_preserves_heading_hierarchy():
     md = "# 설계 문서\n\n## 검색 전략\n\n### 한국어 처리\n\n2-gram과 BM25F 가중치를 결합한다.\n\n## 저장소\n\nSQLite WAL 모드를 사용한다.\n"
-    chunks = chunk_markdown("설계 문서", md, max_chars=200, overlap_chars=20, contextual_headers=True)
+    chunks = chunk_markdown("설계 문서", md, max_chars=200, contextual_headers=True)
     assert len(chunks) == 2
     assert chunks[0]["heading_path"] == "설계 문서 > 검색 전략 > 한국어 처리"
     assert chunks[0]["text"].startswith("[설계 문서 > 검색 전략 > 한국어 처리]\n")

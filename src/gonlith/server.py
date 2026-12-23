@@ -2,7 +2,7 @@
 from importlib.metadata import version
 import json
 import secrets
-from typing import Literal
+from typing import Annotated, Literal
 import uuid
 
 from mcp.server.apps import Apps, client_supports_apps
@@ -24,6 +24,8 @@ from mcp.types import (
     ToolAnnotations,
 )
 
+from pydantic import BeforeValidator, Field
+
 from gonlith import entries
 from gonlith.entries import SOURCES
 from gonlith.service import ServiceError
@@ -39,6 +41,10 @@ CREATE TABLE IF NOT EXISTS mcp_tasks (
     updated_at TEXT NOT NULL
 );
 """
+
+
+def _as_list(value):
+    return [part.strip() for part in value.split(",") if part.strip()] if isinstance(value, str) else value
 
 
 class _ListTasksParams(RequestParams):
@@ -598,6 +604,8 @@ def build_server(service, settings):
 
     Category = Literal[tuple(memory_settings["categories"])]
     Source = Literal[SOURCES]
+    TextList = Annotated[list[str] | None, BeforeValidator(_as_list)]
+    SearchWords = Annotated[TextList, Field(description=server_settings["search_words_description"])]
 
     @server.tool(
         name="remember",
@@ -615,7 +623,8 @@ def build_server(service, settings):
         ctx: Context,
         category: Category | None = None,
         space: str | None = None,
-        tags: list[str] | None = None,
+        tags: TextList = None,
+        search_words: SearchWords = None,
         valid_from: str | None = None,
         valid_to: str | None = None,
         source: Source | None = None,
@@ -627,6 +636,7 @@ def build_server(service, settings):
                 category=category,
                 space=space,
                 tags=tags or [],
+                search_words=search_words or [],
                 valid_from=valid_from,
                 valid_to=valid_to,
                 source=source or memory_settings["default_source"],

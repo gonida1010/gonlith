@@ -2,7 +2,7 @@
 [storage]
 database_file = "gonlith.db"
 checkpoint_file = "checkpoint.txt"
-busy_timeout_seconds = 5.0
+busy_timeout_seconds = 30.0
 fullfsync = true
 wal_autocheckpoint_pages = 1000
 backup_keep_count = 5
@@ -27,8 +27,7 @@ backup_suffix = ".gonlith.bak"
 
 [ingest]
 blobs_dir = "blobs"
-chunk_max_chars = 1200
-chunk_overlap_chars = 150
+chunk_max_chars = 600
 contextual_headers = true
 pdf_min_chars_per_page = 40
 web_max_bytes = 5242880
@@ -47,6 +46,7 @@ consent_notice = "다른 사람의 목소리가 포함된 녹음은 녹음 대�
 [watch]
 background = true
 lease_ttl_seconds = 30.0
+stop_wait_seconds = 5.0
 debounce_ms = 500
 include_extensions = [".md", ".markdown", ".txt", ".pdf", ".docx", ".html", ".htm", ".srt", ".vtt"]
 exclude_patterns = [".git", ".obsidian", ".trash", "node_modules", "__pycache__", ".venv", ".DS_Store"]
@@ -87,6 +87,8 @@ list_limit = 200
 max_content_chars = 50000
 max_writes_per_session = 100
 max_writes_per_hour = 300
+max_search_words = 8
+max_search_word_chars = 60
 
 [profile]
 max_memories_per_category = 5
@@ -118,8 +120,9 @@ duplicate_reason = "auto-duplicate:#{id}"
 
 [server]
 name = "gonlith"
-instructions = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember in the user's language and include 2-3 short keyword tags. Before answering questions that may depend on what you already know about the user or this project, call search; if nothing relevant is found, retry once with a broader synonym. Use forget only when the user asks to remove something; it moves the memory to the trash."
-remember_description = "Save one short memory (a preference, fact, person, project decision, procedure or event) so any connected AI can use it later. Use category insight for a lesson or conclusion worth reusing elsewhere: put the conclusion on the first line and the topic in tags. Returns the memory id; an identical memory in the same space is not saved twice."
+instructions = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember with content, 2-3 short topic tags and search_words, all in the user's language. Before answering questions that may depend on what you already know about the user or this project, call search; if nothing relevant is found, retry once with a broader synonym. Use forget only when the user asks to remove something; it moves the memory to the trash."
+remember_description = "Save one short memory (a preference, fact, person, project decision, procedure or event) so any connected AI can use it later. Use category insight for a lesson or conclusion worth reusing elsewhere: put the conclusion on the first line and the topic in tags. Always fill search_words. Returns the memory id; an identical memory in the same space is not saved twice."
+search_words_description = "3-5 other words the user may say later when looking for this memory, written in the same language as content. Never repeat words that are already in content. First the kind of information it is, then everyday synonyms. Examples: content 'I drive a blue hatchback' -> ['car', 'vehicle', 'transport']; content '안경 도수는 왼쪽 -3.0이다' -> ['시력', '눈 상태', '렌즈']."
 search_description = "Search the user's memories in the current space and the personal space. Supports optional as_of date/timestamp filtering. Results show where each memory came from."
 forget_description = "Move a memory to the trash by id (the user can restore it). Use only when the user asks to remove or correct something."
 ingest_description = "Ingest a local file path (md, txt, pdf, docx) or http/https web URL into the knowledge store, chunked with contextual headers and indexed for search."

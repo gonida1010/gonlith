@@ -271,3 +271,29 @@ def test_mcp_apps_ui_resource_fallback_and_round_trip(server):
 
     apps_managed = anyio.run(apps_client_steps)
     assert apps_managed.structured_content["apps_ui"] is True
+
+
+def test_search_words_given_by_an_ai_help_find_the_memory_but_are_not_returned(server):
+    app, _ = server
+
+    async def steps(client):
+        await client.call_tool("remember", {"content": "사용자는 세무사이다", "search_words": ["직업"]})
+        return await client.call_tool("search", {"query": "직업"})
+
+    found = run(app, steps)
+    assert [item["content"] for item in found.structured_content["results"]] == ["사용자는 세무사이다"]
+    assert "search_words" not in found.structured_content["results"][0] and "직업" not in text_of(found).split("\n", 1)[1]
+
+
+def test_words_sent_as_one_text_are_accepted_and_split(server):
+    app, _ = server
+
+    async def steps(client):
+        first = await client.call_tool("remember", {"content": "사용자는 세무사이다", "search_words": "직업, 하는 일", "tags": "일,경력"})
+        await client.call_tool("remember", {"content": "사용자는 포항에 산다", "search_words": ["거주지, 주소、사는 곳"]})
+        return first, await client.call_tool("search", {"query": "직업"}), await client.call_tool("search", {"query": "주소"})
+
+    first, job, address = run(app, steps)
+    assert not first.is_error
+    assert job.structured_content["results"][0]["tags"] == ["경력", "일"]
+    assert address.structured_content["results"][0]["content"] == "사용자는 포항에 산다"

@@ -3,14 +3,15 @@ from collections import Counter
 from datetime import datetime, timedelta, timezone
 import difflib
 from pathlib import Path
+import re
 
 from gonlith import entries
+from gonlith.chunking import chunk_markdown, chunker_name
 from gonlith.config import semantic_installed
 from gonlith.index import SearchIndex, dedup_hash
 from gonlith.ingest import (
     IngestError,
     IngestProblemStore,
-    chunk_markdown,
     extract_markdown,
     fetch_url,
     is_audio_source,
@@ -24,6 +25,7 @@ from gonlith.tidy import KeptSuggestions, exact_duplicate_groups, suggestion_key
 from gonlith.verify import extend, read_content, replay, sync_checkpoint, verify_with_checkpoint
 
 _UNSET = object()
+WORD_SEPARATORS = re.compile(r"[,;，、；\n]")
 
 
 class ServiceError(ValueError):
@@ -76,6 +78,7 @@ class MemoryService:
             self.store.connection,
             settings["search"]["tokenizer"],
             settings["search"]["bm25_weights"],
+            chunker=chunker_name(settings),
         )
         self.problems_store = IngestProblemStore(self.store.connection)
         self.kept_suggestions = KeptSuggestions(self.store.connection)
@@ -190,7 +193,6 @@ class MemoryService:
             doc["title"],
             content,
             max_chars=int(cfg["chunk_max_chars"]),
-            overlap_chars=int(cfg["chunk_overlap_chars"]),
             contextual_headers=bool(cfg["contextual_headers"]),
         )
 
@@ -219,7 +221,7 @@ class MemoryService:
                 log_size=self.state.size,
             )
             self.index.rebuild_documents(active_docs, self._chunk_document, self._root(), log_size=self.state.size)
-        elif self.index.indexed_document_positions() != set(active_docs):
+        elif not self.index.chunks_current() or self.index.indexed_document_positions() != set(active_docs):
             self.index.rebuild_documents(active_docs, self._chunk_document, self._root(), log_size=self.state.size)
 
     def _advance(self):
@@ -243,7 +245,7 @@ class MemoryService:
                         memory["space"],
                         content,
                         self._root(),
-                        tags=memory["tags"],
+                        tags=[*memory["tags"], *memory["search_words"]],
                         category=memory["category"],
                         log_size=self.state.size,
                     )
@@ -282,7 +284,7 @@ class MemoryService:
                             target["space"],
                             content,
                             self._root(),
-                            tags=target["tags"],
+                            tags=[*target["tags"], *target["search_words"]],
                             category=target["category"],
                             log_size=self.state.size,
                         )
@@ -299,7 +301,7 @@ class MemoryService:
                                 target["space"],
                                 content,
                                 self._root(),
-                                tags=target["tags"],
+                                tags=[*target["tags"], *target["search_words"]],
                                 category=target["category"],
                                 log_size=self.state.size,
                             )
@@ -341,6 +343,12 @@ class MemoryService:
                 count += 1
         return count
 
+    def _clean_search_words(self, words):
+        limits = self.settings["limits"]
+        parts = (part.strip() for word in words if isinstance(word, str) for part in WORD_SEPARATORS.split(word))
+        cleaned = dict.fromkeys(part for part in parts if part)
+        return [word for word in cleaned if len(word) <= limits["max_search_word_chars"]][: limits["max_search_words"]]
+
     def remember(
         self,
         content,
@@ -348,6 +356,7 @@ class MemoryService:
         category,
         space=None,
         tags=(),
+        search_words=(),
         valid_from=None,
         valid_to=None,
         source,
@@ -394,6 +403,7 @@ class MemoryService:
                 source=source,
                 derived_from=linked_derived,
                 tags=list(tags),
+                search_words=self._clean_search_words(search_words),
                 check_dedup_hash=dedup_hash(content),
             )
         except (StoreError, entries.EntryError) as error:
@@ -536,6 +546,7 @@ class MemoryService:
         category=_UNSET,
         space=_UNSET,
         tags=_UNSET,
+        search_words=_UNSET,
         valid_from=_UNSET,
         valid_to=_UNSET,
         pinned=_UNSET,
@@ -560,6 +571,8 @@ class MemoryService:
             raise ServiceError(f"invalid category {new_category!r}")
         new_space = memory["space"] if space is _UNSET else space
         new_tags = list(memory["tags"]) if tags is _UNSET else [t.strip() for t in tags if isinstance(t, str) and t.strip()]
+        if search_words is _UNSET:
+            search_words = memory["search_words"] if new_content == current_content else ()
         new_valid_from = memory["valid_from"] if valid_from is _UNSET else (valid_from or None)
         new_valid_to = memory["valid_to"] if valid_to is _UNSET else (valid_to or None)
         new_pinned = memory["pinned"] if pinned is _UNSET else bool(pinned)
@@ -577,6 +590,7 @@ class MemoryService:
                 client=client,
                 session=self.session,
                 reason=reason,
+                search_words=self._clean_search_words(search_words),
                 dedup_norm_hash=dedup_hash(new_content),
             )
         except (StoreError, entries.EntryError) as error:
@@ -619,6 +633,7 @@ class MemoryService:
                 space=previous["space"],
                 category=previous["category"],
                 tags=previous["tags"],
+                search_words=previous["search_words"],
                 valid_from=previous["valid_from"],
                 valid_to=previous["valid_to"],
                 pinned=previous["pinned"],
@@ -646,6 +661,7 @@ class MemoryService:
             space=snapshot["space"],
             category=snapshot["category"],
             tags=snapshot["tags"],
+            search_words=snapshot["search_words"],
             valid_from=snapshot["valid_from"],
             valid_to=snapshot["valid_to"],
             pinned=snapshot["pinned"],
@@ -880,6 +896,7 @@ class MemoryService:
             valid_from=newest["valid_from"],
             valid_to=newest["valid_to"],
             tags=sorted({tag for member in members for tag in member["tags"]}) if tags is None else tags,
+            search_words=[word for member in reversed(members) for word in member["search_words"]],
             source=self._inherited_source(chosen),
             client=client,
             writer=writer,

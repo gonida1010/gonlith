@@ -247,3 +247,56 @@ def test_config_deep_merge_preserves_nested_defaults(home):
     assert loaded["spaces"]["personal"] == "나"
     assert loaded["spaces"]["visibility"]["secret"] == "hidden"
     assert loaded["mirror"]["enabled"] is True
+
+
+def test_search_words_find_a_memory_that_never_says_the_word(service):
+    plain = save(service, "사용자는 변호사이다")["id"]
+    assert ids(service.search("직업", limit=5)) == []
+    saved = save(service, "사용자는 세무사이다", search_words=["직업", " 하는 일 ", "", "직업"])["id"]
+    assert ids(service.search("직업", limit=5)) == [saved]
+    assert service.state.memories[saved]["search_words"] == ["직업", "하는 일"]
+    assert service.state.memories[plain]["search_words"] == []
+
+
+def test_search_words_survive_restart_restore_and_other_edits_but_not_new_content(home, settings, service):
+    saved = save(service, "사용자는 세무사이다", search_words=["직업"])["id"]
+    service.revise(saved, pinned=True)
+    service.forget(saved, client="test")
+    service.restore(saved, client="test")
+    assert ids(service.search("직업", limit=5)) == [saved]
+    reopened = MemoryService(home, settings, session="s2")
+    assert ids(reopened.search("직업", limit=5)) == [saved]
+    reopened.close()
+    changed = service.revise(saved, content="사용자는 부산에 산다")
+    assert ids(service.search("직업", limit=5)) == []
+    service.undo(changed["event_position"])
+    assert ids(service.search("직업", limit=5)) == [saved]
+    second = service.revise(saved, content="사용자는 부산에 산다", search_words=["거주지"])
+    assert ids(service.search("거주지", limit=5)) == [saved]
+    first_version = service.state.memories[saved]["versions"][0]["position"]
+    service.revert_to_version(saved, first_version)
+    assert ids(service.search("직업", limit=5)) == [saved] and second["id"] == saved
+
+
+def test_search_words_are_limited_and_kept_when_merging(service, settings):
+    limits = settings["limits"]
+    words = [f"낱말{number:02}" for number in range(limits["max_search_words"] + 3)]
+    first = save(service, "사용자는 세무사이다", search_words=["가" * (limits["max_search_word_chars"] + 1), *words])["id"]
+    assert service.state.memories[first]["search_words"] == words[: limits["max_search_words"]]
+    second = save(service, "사용자는 세무 일을 한다", search_words=["생업"])["id"]
+    merged = service.merge([first, second], "사용자는 세무사로 일한다")["id"]
+    assert ids(service.search("생업", limit=5)) == [merged]
+
+
+def test_search_words_joined_in_one_text_are_stored_one_by_one(service):
+    saved = save(service, "사용자는 포항에 산다", search_words=["거주지, 주소、사는 곳", "동네;지역\n집"])["id"]
+    assert service.state.memories[saved]["search_words"] == sorted(["거주지", "주소", "사는 곳", "동네", "지역", "집"])
+
+
+def test_search_words_are_indexed_again_when_the_index_is_rebuilt(home, settings, service):
+    saved = save(service, "사용자는 세무사이다", search_words=["직업"])["id"]
+    service.store.connection.execute("DELETE FROM search_fts")
+    service.store.connection.execute("DELETE FROM index_meta WHERE key = 'root'")
+    reopened = MemoryService(home, settings, session="s2")
+    assert ids(reopened.search("직업", limit=5)) == [saved]
+    reopened.close()
