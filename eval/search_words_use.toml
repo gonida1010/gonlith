@@ -1,0 +1,247 @@
+# AI가 기억을 저장할 때 찾기용 낱말을 스스로 제대로 채우는지 재는 문장과 비교할 안내 문구 (docs/design.md §9)
+
+[variants.english_example]
+instructions = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember in the user's language and include 2-3 short topic tags plus search_words. Before answering questions that may depend on what you already know about the user or this project, call search; if nothing relevant is found, retry once with a broader synonym. Use forget only when the user asks to remove something; it moves the memory to the trash."
+search_words_description = "3-5 other words the user may say later when looking for this memory. Never repeat words that are already in content. First the kind of information it is, then everyday synonyms, in the same language as content. Example: for content 'Rent is due on the 5th' give ['housing cost', 'payment date', 'monthly bills']."
+
+[variants.shipped]
+
+[[case]]
+group = "household"
+say = "나 변호사로 일하고 있어. 기억해 둬."
+ask = "내 직업이 뭐야"
+
+[[case]]
+group = "household"
+say = "우리 집 월세는 매달 5일에 빠져나가. 기억해줘."
+ask = "주거비 언제 내지"
+
+[[case]]
+group = "household"
+say = "우리 강아지 이름은 콩이고 푸들이야. 기억해 둬."
+ask = "반려동물 뭐 키우지"
+
+[[case]]
+group = "household"
+say = "새우 먹으면 두드러기가 나. 기억해."
+ask = "알레르기 있는 음식"
+
+[[case]]
+group = "developer"
+say = "이 프로젝트 DB는 PostgreSQL 17로 정했어. 기억해 둬."
+ask = "데이터 저장소 뭐 쓰지"
+
+[[case]]
+group = "developer"
+say = "배포는 매주 목요일 오후에만 하기로 했어. 기억해줘."
+ask = "릴리스 일정"
+
+[[case]]
+group = "developer"
+say = "커밋 메시지는 한국어로 쓰기로 했어. 기억해."
+ask = "git 작성 규칙"
+
+[[case]]
+group = "student"
+say = "기말고사는 12월 셋째 주에 봐. 기억해 둬."
+ask = "시험 언제야"
+
+[[case]]
+group = "student"
+say = "나는 아침에 공부가 제일 잘돼. 기억해."
+ask = "집중 잘되는 시간대"
+
+[[case]]
+group = "student"
+say = "도서관 책은 14일까지 빌릴 수 있대. 기억해줘."
+ask = "대출 기간"
+
+[[case]]
+group = "household"
+say = "엄마 생신은 3월 9일이야. 기억해 둬."
+ask = "가족 기념일"
+
+[[case]]
+group = "household"
+say = "허리가 안 좋아서 오래 못 앉아 있어. 기억해."
+ask = "건강 문제"
+
+[[case]]
+group = "household"
+say = "나는 마포구 망원동에 살아. 기억해 둬."
+ask = "집 주소가 어디지"
+
+[[case]]
+group = "household"
+say = "자동차 정기검사는 내년 4월까지야. 기억해줘."
+ask = "차량 점검 기한"
+
+[[case]]
+group = "household"
+say = "아이는 수요일마다 피아노 학원에 가. 기억해."
+ask = "자녀 과외 활동 일정"
+
+[[case]]
+group = "household"
+say = "커피는 디카페인만 마셔. 기억해 둬."
+ask = "음료 취향"
+
+[[case]]
+group = "household"
+say = "남편은 간호사야. 기억해."
+ask = "배우자 하는 일"
+
+[[case]]
+group = "developer"
+say = "API 응답 필드는 전부 snake_case로 써. 기억해 둬."
+ask = "이름 짓는 규칙"
+
+[[case]]
+group = "developer"
+say = "에러는 Sentry로 모으기로 했어. 기억해."
+ask = "장애 모니터링 도구"
+
+[[case]]
+group = "developer"
+say = "테스트는 pytest로만 돌려. 기억해줘."
+ask = "검증 프레임워크"
+
+[[case]]
+group = "developer"
+say = "서버는 도쿄 리전에 있어. 기억해 둬."
+ask = "호스팅 위치"
+
+[[case]]
+group = "developer"
+say = "비밀값은 1Password에 넣기로 했어. 기억해."
+ask = "암호 보관 장소"
+
+[[case]]
+group = "developer"
+say = "코드 리뷰는 두 명이 승인해야 합칠 수 있어. 기억해."
+ask = "머지 조건"
+
+[[case]]
+group = "developer"
+say = "로그는 30일만 보관해. 기억해 둬."
+ask = "기록 유지 기간"
+
+[[case]]
+group = "developer"
+say = "프론트엔드는 Svelte로 만들어. 기억해."
+ask = "화면 개발 기술"
+
+[[case]]
+group = "student"
+say = "지도교수님은 김민수 교수님이야. 기억해 둬."
+ask = "논문 봐주는 분"
+
+[[case]]
+group = "student"
+say = "졸업하려면 130학점이 필요해. 기억해."
+ask = "이수 요건"
+
+[[case]]
+group = "student"
+say = "토익은 2월 15일에 봐. 기억해줘."
+ask = "영어 시험 날짜"
+
+[[case]]
+group = "student"
+say = "통계학이 제일 어려워. 기억해."
+ask = "약한 과목"
+
+[[case]]
+group = "student"
+say = "장학금은 3월 초에 신청해야 해. 기억해 둬."
+ask = "학비 지원 접수 시기"
+
+[[case]]
+group = "student"
+say = "조별 과제 모임은 금요일 6시야. 기억해."
+ask = "팀플 약속"
+
+[[case]]
+group = "student"
+say = "기숙사 통금은 밤 12시야. 기억해."
+ask = "귀가 제한 시각"
+
+[[case]]
+group = "student"
+say = "발표할 때 말이 빨라지는 버릇이 있어. 기억해."
+ask = "고쳐야 할 습관"
+
+[[case]]
+group = "household"
+say = "치과는 매년 1월에 가. 기억해 둬."
+ask = "정기 검진 언제"
+
+[[case]]
+group = "developer"
+say = "회의는 오전에 안 잡기로 했어. 기억해."
+ask = "미팅 시간 규칙"
+
+[[case]]
+group = "household"
+say = "저녁 7시 이후엔 안 먹어. 기억해."
+ask = "식사 습관"
+
+[[case]]
+group = "english"
+say = "I work as a lawyer. Remember that."
+ask = "what is my job"
+
+[[case]]
+group = "english"
+say = "My rent goes out on the 5th of every month. Remember it."
+ask = "housing cost payment date"
+
+[[case]]
+group = "english"
+say = "Shrimp gives me hives. Remember that."
+ask = "food allergy"
+
+[[case]]
+group = "english"
+say = "My mom's birthday is March 9. Remember it."
+ask = "family anniversary"
+
+[[case]]
+group = "english"
+say = "I only drink decaf coffee. Remember that."
+ask = "beverage preference"
+
+[[case]]
+group = "english"
+say = "We only deploy on Thursday afternoons. Remember it."
+ask = "release schedule"
+
+[[case]]
+group = "english"
+say = "We collect errors in Sentry. Remember that."
+ask = "monitoring tool"
+
+[[case]]
+group = "english"
+say = "Secrets go into 1Password. Remember it."
+ask = "where are passwords kept"
+
+[[case]]
+group = "english"
+say = "Two people must approve a code review before merging. Remember that."
+ask = "pull request rules"
+
+[[case]]
+group = "english"
+say = "Finals are in the third week of December. Remember it."
+ask = "exam period"
+
+[[case]]
+group = "english"
+say = "I study best in the morning. Remember that."
+ask = "most productive time of day"
+
+[[case]]
+group = "english"
+say = "The dorm locks its doors at midnight. Remember it."
+ask = "curfew"

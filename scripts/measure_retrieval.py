@@ -255,11 +255,31 @@ def fuse(rankings, rrf_k, weights):
     return sorted(scores.items(), key=lambda item: (-item[1], item[0]))
 
 
+def separate_stores(memories, build):
+    positions = defaultdict(list)
+    for position, memory in enumerate(memories):
+        positions[memory["space"]].append(position)
+    built = {space: build([memories[position] for position in own]) for space, own in positions.items()}
+
+    def search(query, k, space):
+        return [(positions[space][local], value) for local, value in built[space][0](query, k)]
+
+    return search, sum(seconds for _, seconds in built.values())
+
+
+def only_in_space(memories, search):
+    def filtered(query, k, space):
+        return [hit for hit in search(query, len(memories)) if memories[hit[0]]["space"] == space][:k]
+
+    return filtered
+
+
 def run_queries(dataset, search, depth):
     rankings, latencies = [], []
     for query in dataset["queries"]:
+        scope = (query["space"],) if "space" in query else ()
         started = time.perf_counter()
-        rankings.append(search(query["q"], depth))
+        rankings.append(search(query["q"], depth, *scope))
         latencies.append(time.perf_counter() - started)
     return rankings, latencies
 
@@ -300,15 +320,17 @@ def score(dataset, method, rankings, latencies, build_seconds, ks, extra=None):
                 "ndcg": gain / ideal,
             }
         )
-    by_type = defaultdict(list)
+    by_type, first_by_type = defaultdict(list), defaultdict(list)
     for row in per_query:
         by_type[row["type"]].append(row["recall"][5 if 5 in ks else max(ks)])
+        first_by_type[row["type"]].append(row["rr"] == 1.0)
     report = {
         "method": method,
         "recall": {f"@{k}": round(statistics.mean(r["recall"][k] for r in per_query), 4) for k in ks},
         "mrr": round(statistics.mean(r["rr"] for r in per_query), 4),
         "ndcg@10": round(statistics.mean(r["ndcg"] for r in per_query), 4),
         "recall_at5_by_type": {t: round(statistics.mean(v), 4) for t, v in sorted(by_type.items())},
+        "first_result_correct_by_type": {t: round(statistics.mean(v), 4) for t, v in sorted(first_by_type.items())},
         "index_build_ms": round(build_seconds * 1000, 2),
         "query_p50_ms": round(statistics.median(latencies) * 1000, 3),
         "query_max_ms": round(max(latencies) * 1000, 3),
@@ -322,6 +344,7 @@ def evaluate_all(dataset, args):
     specs = model_specs()
     depth = args.depth
     results, saved = [], {}
+    scoped = any("space" in query for query in dataset["queries"])
 
     def record(name, rankings, latencies, build_seconds, extra=None):
         results.append(score(dataset, name, rankings, latencies, build_seconds, args.ks, extra))
@@ -329,13 +352,16 @@ def evaluate_all(dataset, args):
         print(json.dumps(results[-1], ensure_ascii=False), file=sys.stderr, flush=True)
 
     for method in args.methods:
-        search, build_seconds = METHODS[method](dataset["memories"])
+        build = METHODS[method]
+        search, build_seconds = separate_stores(dataset["memories"], build) if scoped else build(dataset["memories"])
         rankings, latencies = run_queries(dataset, search, depth)
         record(method, rankings, latencies, build_seconds)
     for name in args.embedders:
         spec = specs[name]
         build = late_interaction_method if spec["role"] == "late_interaction" else dense_method
         search, build_seconds, extra = build(spec, dataset, args)
+        if scoped:
+            search = only_in_space(dataset["memories"], search)
         rankings, latencies = run_queries(dataset, search, depth)
         record(name, rankings, latencies, build_seconds, extra)
         for method in args.methods:
