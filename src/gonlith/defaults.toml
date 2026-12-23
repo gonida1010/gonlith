@@ -6,6 +6,7 @@ busy_timeout_seconds = 5.0
 fullfsync = true
 wal_autocheckpoint_pages = 1000
 backup_keep_count = 5
+backups_dir = "backups"
 sync_folder_markers = ["Mobile Documents", "CloudStorage", "Dropbox", "OneDrive", "Google Drive"]
 
 [spaces]
@@ -41,6 +42,13 @@ asr_model_path = ""
 language = "ko"
 keep_original_audio = false
 consent_notice = "다른 사람의 목소리가 포함된 녹음은 녹음 대상의 동의를 받은 뒤 가져오세요. 원본 음성 파일은 기본으로 보관하지 않습니다."
+
+[watch]
+lease_ttl_seconds = 30.0
+debounce_ms = 500
+include_extensions = [".md", ".markdown", ".txt", ".pdf", ".docx", ".html", ".htm", ".srt", ".vtt"]
+exclude_patterns = [".git", ".obsidian", ".trash", "node_modules", "__pycache__", ".venv", ".DS_Store"]
+estimate_ms_per_file = 25
 
 [search]
 tokenizer = "bigram"

@@ -13,6 +13,7 @@ from starlette.routing import Route
 
 from gonlith.service import MemoryService, ServiceError
 from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client, run_doctor
+from gonlith.watch import WatchError, WatchManager, create_backup, list_backups
 
 
 def load_i18n():
@@ -332,6 +333,55 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         _service().problems_store.resolve(problem_id)
         return JSONResponse({"resolved": problem_id})
 
+    async def api_list_watch_folders(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        mgr = WatchManager(_service())
+        return JSONResponse({"folders": mgr.list_folders(), "backups": list_backups(home, settings)})
+
+    async def api_add_watch_folder(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        body = await request.json()
+        mgr = WatchManager(_service())
+        try:
+            reg = mgr.add_folder(body.get("path", ""), space=body.get("space") or None)
+            sync_res = mgr.sync_folder(reg["id"])
+        except WatchError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse({"folder": reg, "sync": sync_res}, status_code=201)
+
+    async def api_sync_watch_folder(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        folder_id = int(request.path_params["folder_id"])
+        try:
+            res = WatchManager(_service()).sync_folder(folder_id)
+        except WatchError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(res)
+
+    async def api_remove_watch_folder(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        folder_id = int(request.path_params["folder_id"])
+        removed = WatchManager(_service()).remove_folder(folder_id)
+        return JSONResponse({"removed": removed})
+
+    async def api_create_backup(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        try:
+            outcome = create_backup(home, _service().store.connection, settings)
+        except WatchError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+        return JSONResponse(outcome, status_code=201)
+
     routes = [
         Route("/auth", auth_exchange, methods=["GET"]),
         Route("/", index_page, methods=["GET"]),
@@ -354,6 +404,11 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         Route("/api/documents/upload", api_upload_document, methods=["POST"]),
         Route("/api/documents/url", api_ingest_url, methods=["POST"]),
         Route("/api/documents/problems/{problem_id:int}/resolve", api_resolve_problem, methods=["POST"]),
+        Route("/api/watch-folders", api_list_watch_folders, methods=["GET"]),
+        Route("/api/watch-folders", api_add_watch_folder, methods=["POST"]),
+        Route("/api/watch-folders/{folder_id:int}/sync", api_sync_watch_folder, methods=["POST"]),
+        Route("/api/watch-folders/{folder_id:int}", api_remove_watch_folder, methods=["DELETE"]),
+        Route("/api/backups", api_create_backup, methods=["POST"]),
     ]
     app = Starlette(routes=routes, lifespan=lifespan)
     app.add_middleware(LocalSecurityMiddleware)

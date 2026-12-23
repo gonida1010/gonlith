@@ -510,7 +510,7 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | S4 | `setup` 마법사·`doctor`·자동 연결 (완료) | 수동 편집 0, 1명령/1클릭 연결, 라이브 stdio 기동+프로브 p50 311 ms (`docs/measurements/s4-setup-doctor.md`) |
 | S5 | 문서 수집 1차 (완료): 끌어다 놓기·`add`·`ingest`(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(`docling`), md/txt/pdf/docx/웹, 조각·검색 | 형식별 수집 100%, 맥락 머리말 R@5 0.083→1.000, 콜드 기동 p50 315 ms (`docs/measurements/s5-document-ingest.md`) |
 | S5b | 음성·대본 수집 (대본·대화 내보내기·ASR 어댑터 완료; 선택 음성 CER 실측은 데이터 내려받기 확인 후, §8.5) | 대본·ChatGPT/Claude 내보내기·원본 미보관 회귀 100% (`docs/measurements/s5-document-ingest.md` §4); 한국어 CER은 FLEURS·MagicHub 내려받기 후 측정 |
-| S6 | 감시 폴더·재수집, SQLite 리스 백그라운드 담당·`jobs` 큐·`VACUUM INTO` 자동 백업 | 변경 반영 정확도·지연, 비정상 종료 후 리스 인계 100% |
+| S6 | 감시 폴더·재수집, SQLite 리스 백그라운드 담당·`jobs` 큐·`VACUUM INTO` 자동 백업 (완료) | 추가·수정·삭제 반영 100%(`watchfiles` p50 131.9 ms), 만료 리스 인계·작업 재큐잉 100%, `VACUUM INTO`+`replay` 검증 p50 13.7 ms (`docs/measurements/s6-watch-backup.md`) |
 | S7 | 한국어·하이브리드(RRF)·리랭커 검색 측정, 임베딩·벡터 백엔드 선택 (D14: `KURE-v2/v3`·`Qwen3-0.6B`·`fastembed`·`model2vec`·`sqlite-vec`·`zvec`) | 평가셋 Recall@5·nDCG@10 (S2 기준선 대비), 설치 크기·지연 |
 | S8 | 정리 제안(사람 처리): 중복·충돌·오래됨·미분류 | 제안 정밀도·재현율 |
 | S9 | 정리 AI 처리자(로컬·연결된 AI)·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기, 대화 정리(요약·사실 추출) | 사람 판정과 일치율, 되돌리기 성공 100%, 대화에서 뽑은 사실의 정확도 |

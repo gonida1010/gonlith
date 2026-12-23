@@ -11,6 +11,12 @@
 | `storage.fullfsync` | `true` | 켜면 저장 p50 3.9 ms, 끄면 0.09 ms. macOS `fsync`는 드라이브 캐시를 비우지 않아 전원 차단 시 마지막 저장이 사라질 수 있음 (`docs/measurements/s2-mcp-core.md` §2) | — |
 | `storage.wal_autocheckpoint_pages` | `1000` | SQLite 문서 기본값([sqlite.org/pragma.html#pragma_wal_autocheckpoint](https://www.sqlite.org/pragma.html#pragma_wal_autocheckpoint)). WAL 무한 증가 방지 | S6 장기 실행 관찰 |
 | `storage.backup_keep_count` | `5` | `VACUUM INTO` 자동 스냅샷 보관 세대 수 (S6 적용, 디스크 사용량 제한) | S6 |
+| `storage.backups_dir` | `backups` | `VACUUM INTO` 온라인 스냅샷 백업 저장 폴더 (`docs/design.md` §6) | — |
+| `watch.lease_ttl_seconds` | `30.0` | SQLite 백그라운드 담당 리스 만료 시간 (`docs/design.md` §6). 비정상 종료 후 자동 인계 기준 | S6 실측 |
+| `watch.debounce_ms` | `500` | `watchfiles` 변경 묶음 대기 시간(ms). 연속 저장 중 중복 재수집 방지 (`docs/design.md` §8.4) | S6 실측 |
+| `watch.include_extensions` | `[".md", ".markdown", ".txt", ".pdf", ".docx", ".html", ".htm", ".srt", ".vtt"]` | 감시 폴더 기본 수집 확장자 목록 (`docs/design.md` §8.4) | — |
+| `watch.exclude_patterns` | `[".git", ".obsidian", ".trash", "node_modules", "__pycache__", ".venv", ".DS_Store"]` | 감시 폴더 기본 제외 경로·폴더 패턴 (`docs/design.md` §8.4) | — |
+| `watch.estimate_ms_per_file` | `25` | 감시 폴더 최초 등록 시 예상 소요 시간 산출용 파일당 기준 시간(ms) (`docs/design.md` §8.4) | S6 실측 |
 | `storage.sync_folder_markers` | 5종 (`Mobile Documents`, `CloudStorage`, `Dropbox`, `OneDrive`, `Google Drive`) | 클라우드 동기화 폴더 내 SQLite WAL 손상 경고 판별용 경로 표식 (`docs/design.md` §6) | OS별 경로 추가 시 |
 | `spaces.personal` | `personal` | 개인 공간 이름. 검색은 기본적으로 현재 공간 + 이 공간 (`docs/design.md` §11.2) | — |
 | `spaces.visibility` | `{}` | 공간별 공개 범위 맵(`all`·`local_only`·`hidden`, 미지정 시 `all`). `hidden` 공간은 Markdown 거울 생성에서 제외 (`docs/design.md` §7.4, §11.3) | S10 전체 공개 범위 연동 |

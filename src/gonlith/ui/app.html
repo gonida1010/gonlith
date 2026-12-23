@@ -364,6 +364,11 @@ async function api(action, payload = {}) {
     documents: ["GET", "/api/documents"],
     ingest_url: ["POST", "/api/documents/url"],
     resolve_problem: ["POST", `/api/documents/problems/${payload.problem_id}/resolve`],
+    watch_folders: ["GET", "/api/watch-folders"],
+    add_watch: ["POST", "/api/watch-folders"],
+    sync_watch: ["POST", `/api/watch-folders/${payload.folder_id}/sync`],
+    remove_watch: ["DELETE", `/api/watch-folders/${payload.folder_id}`],
+    create_backup: ["POST", "/api/backups"],
   };
   let [method, url] = map[action];
   const options = { method, credentials: "same-origin", headers: {} };
@@ -531,7 +536,7 @@ async function renderView() {
         view.innerHTML = `<div class="empty">gonlith add &lt;file|url&gt;</div>`;
         return;
       }
-      const data = await api("documents");
+      const [data, watchData] = await Promise.all([api("documents"), api("watch_folders")]);
       updateHeader(data.status);
       const docCards = (data.documents || []).map((d) => `
         <article class="card">
@@ -548,6 +553,20 @@ async function renderView() {
             </div>
           </div>
           <div class="meta">${esc(d.source_uri)} · ${esc((d.recorded_at || "").slice(0, 10))}</div>
+        </article>`).join("");
+      const watchCards = (watchData.folders || []).map((f) => `
+        <article class="card">
+          <div class="card-top">
+            <div class="meta">
+              <strong>${esc(f.path)}</strong>
+              <span class="pill">${esc(f.space)}</span>
+              <span class="pill">${f.tracked_files} files</span>
+            </div>
+            <div class="actions">
+              <button class="btn" data-act="sync_watch" data-fid="${f.id}">${esc(t("watch_sync_btn"))}</button>
+              <button class="btn danger" data-act="remove_watch" data-fid="${f.id}">${esc(t("watch_remove_btn"))}</button>
+            </div>
+          </div>
         </article>`).join("");
       const probCards = (data.problems || []).length
         ? `<section class="group" style="margin-top:16px"><h3>${esc(t("problems_title"))} (${data.problems.length})</h3><div class="grid">` +
@@ -567,10 +586,19 @@ async function renderView() {
         <section class="filters">
           <input type="search" id="doc-url" placeholder="${esc(t("url_placeholder"))}" />
           <button class="btn primary" id="btn-ingest-url">${esc(t("ingest_url_btn"))}</button>
+          <button class="btn" data-act="create_backup">${esc(t("backup_btn"))} (${esc(t("backup_count", { count: (watchData.backups || []).length }))})</button>
         </section>
         <div id="dropzone" class="empty" style="cursor:pointer;margin-bottom:8px">${esc(t("drop_hint"))}<input type="file" id="doc-file" style="display:none" /></div>
         <div class="meta" style="margin-bottom:14px">${esc(t("voice_consent"))}</div>
         ${docCards ? `<div class="grid">${docCards}</div>` : `<div class="empty">${esc(t("docs_empty"))}</div>`}
+        <section class="group" style="margin-top:18px">
+          <h3>${esc(t("watch_title"))} (${(watchData.folders || []).length})</h3>
+          <section class="filters">
+            <input type="search" id="watch-path" placeholder="${esc(t("watch_placeholder"))}" />
+            <button class="btn primary" id="btn-add-watch">${esc(t("watch_add_btn"))}</button>
+          </section>
+          ${watchCards ? `<div class="grid">${watchCards}</div>` : `<div class="empty">${esc(t("watch_empty"))}</div>`}
+        </section>
         ${probCards}`;
       const uploadFile = async (file) => {
         if (!file) return;
@@ -594,6 +622,15 @@ async function renderView() {
         try {
           await api("ingest_url", { url: document.getElementById("doc-url").value.trim() });
           showToast(t("ingested_ok"));
+          await renderView();
+        } catch (err) {
+          showToast(err.message);
+        }
+      };
+      document.getElementById("btn-add-watch").onclick = async () => {
+        try {
+          await api("add_watch", { path: document.getElementById("watch-path").value.trim() });
+          showToast(t("watch_added_ok"));
           await renderView();
         } catch (err) {
           showToast(err.message);
@@ -825,6 +862,18 @@ document.getElementById("view").onclick = async (e) => {
       showToast(report.ok ? t("doctor_ok") : t("doctor_warn"));
     } else if (act === "resolve_problem") {
       await api("resolve_problem", { problem_id: Number(btn.dataset.pid) });
+      await renderView();
+    } else if (act === "sync_watch") {
+      await api("sync_watch", { folder_id: Number(btn.dataset.fid) });
+      showToast(t("watch_synced_ok"));
+      await renderView();
+    } else if (act === "remove_watch") {
+      await api("remove_watch", { folder_id: Number(btn.dataset.fid) });
+      showToast(t("watch_removed_ok"));
+      await renderView();
+    } else if (act === "create_backup") {
+      await api("create_backup");
+      showToast(t("backup_ok"));
       await renderView();
     }
   } catch (err) {

@@ -13,6 +13,8 @@ from gonlith.store import Store, StoreError, sync_folder_warning
 from gonlith.verify import replay, verify_with_checkpoint
 
 app = typer.Typer(add_completion=False)
+watch_app = typer.Typer(help="Manage watched folders and run background sync.", add_completion=False)
+app.add_typer(watch_app, name="watch")
 
 
 def _open_store():
@@ -235,6 +237,147 @@ def doctor(
         typer.echo(f"  clients detected: {', '.join(detected) if detected else 'none'}")
         typer.echo(f"  clients connected: {', '.join(connected) if connected else 'none'}")
     raise typer.Exit(0 if report["ok"] else 1)
+
+
+@app.command()
+def backup(as_json: bool = typer.Option(False, "--json", help="Print backup result as JSON.")):
+    """Create a verified online VACUUM INTO snapshot backup and rotate old backups."""
+    from gonlith.service import MemoryService
+    from gonlith.watch import WatchError, create_backup
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        outcome = create_backup(home, service.store.connection, settings)
+    except WatchError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    finally:
+        service.close()
+    if as_json:
+        json.dump(outcome, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        typer.echo(f"backup created: {outcome['path']} ({outcome['size_bytes']} bytes, {outcome['entries']} entries)")
+
+
+@watch_app.command("add")
+def watch_add(
+    folder: str = typer.Argument(..., help="Directory path to watch and sync."),
+    space: str | None = typer.Option(None, "--space", help="Target space for synced documents."),
+    no_sync: bool = typer.Option(False, "--no-sync", help="Register without running the initial sync."),
+    as_json: bool = typer.Option(False, "--json", help="Print result as JSON."),
+):
+    """Register a folder to watch, showing file count and estimated time."""
+    from gonlith.service import MemoryService
+    from gonlith.watch import WatchError, WatchManager
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        manager = WatchManager(service)
+        registered = manager.add_folder(folder, space=space)
+        sync_result = None if no_sync else manager.sync_folder(registered["id"])
+    except WatchError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    finally:
+        service.close()
+    payload = {"folder": registered, "sync": sync_result}
+    if as_json:
+        json.dump(payload, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        typer.echo(
+            f"watching #{registered['id']} {registered['path']} ({registered['file_count']} files, est. {registered['estimated_ms']} ms)"
+        )
+        if sync_result:
+            typer.echo(
+                f"  synced: added={sync_result['added']} updated={sync_result['updated']} deleted={sync_result['deleted']}"
+            )
+
+
+@watch_app.command("list")
+def watch_list(as_json: bool = typer.Option(False, "--json", help="Print watched folders as JSON.")):
+    """List registered watch folders."""
+    from gonlith.service import MemoryService
+    from gonlith.watch import WatchManager
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        folders = WatchManager(service).list_folders()
+    finally:
+        service.close()
+    if as_json:
+        json.dump({"folders": folders}, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        for f in folders:
+            typer.echo(f"#{f['id']} [{f['space']}] {f['path']} ({f['tracked_files']} tracked)")
+
+
+@watch_app.command("sync")
+def watch_sync(as_json: bool = typer.Option(False, "--json", help="Print sync results as JSON.")):
+    """Run one lease-protected sync pass across all watched folders and queued jobs."""
+    from gonlith.service import MemoryService
+    from gonlith.watch import WatchManager
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        manager = WatchManager(service)
+        owner = uuid.uuid4().hex
+        result = manager.run_once(owner)
+        manager.lease.release("watcher", owner)
+    finally:
+        service.close()
+    if as_json:
+        json.dump(result, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        typer.echo(f"sync acquired={result['acquired']} folders={len(result['folders'])} jobs={len(result['jobs'])}")
+
+
+@watch_app.command("remove")
+def watch_remove(folder_id: int = typer.Argument(..., help="Watch folder id to unregister.")):
+    """Unregister a watched folder."""
+    from gonlith.service import MemoryService
+    from gonlith.watch import WatchManager
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        removed = WatchManager(service).remove_folder(folder_id)
+    finally:
+        service.close()
+    if not removed:
+        typer.echo(f"error: watch folder {folder_id} not found", err=True)
+        raise typer.Exit(1)
+    typer.echo(f"removed watch folder #{folder_id}")
+
+
+@watch_app.command("run")
+def watch_run():
+    """Run the live watchfiles background worker holding the SQLite watcher lease."""
+    from gonlith.service import MemoryService
+    from gonlith.watch import WatchError, WatchManager
+
+    home = data_home()
+    settings = load_settings(home)
+    service = MemoryService(home, settings, session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+    try:
+        WatchManager(service).watch_live()
+    except WatchError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    finally:
+        service.close()
 
 
 @app.command()

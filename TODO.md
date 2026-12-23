@@ -56,7 +56,7 @@
 - [x] S5 문서 수집 1차: 끌어다 놓기·add·ingest(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(docling), md/txt/pdf/docx/웹 (V11) · markitdown, pypdf, trafilatura, docling
 - [x] S5b 대본·AI 대화 내보내기 수집 및 로컬 ASR 어댑터 (.txt·.srt·.vtt·ChatGPT/Claude JSON·동의 안내·원본 미보관 기본)
 - [ ] S5b 선택 음성 인식 한국어 CER 실측 (FLEURS·MagicHub 내려받기 사용자 확인 후, D12) · whisper.cpp, silero-vad, sherpa-onnx
-- [ ] S6 감시 폴더·재수집·SQLite 리스 백그라운드 담당·jobs 큐·VACUUM INTO 자동 백업 · watchfiles
+- [x] S6 감시 폴더·재수집·SQLite 리스 백그라운드 담당·jobs 큐·VACUUM INTO 자동 백업 · watchfiles
 
 ## S7 이후
 
