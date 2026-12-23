@@ -74,6 +74,14 @@
 | `tidy.show_limit` | `20` | 한 화면에 보여 줄 짝 수. 판단값. 전체 개수는 따로 표시 | 실제 사용 |
 | `tidy.auto_exact_duplicates` | `true` | 완전 중복 자동 정리 (`docs/decisions.md` D10) | — |
 | `tidy.duplicate_reason` | `auto-duplicate:#{id}` | 자동 정리를 이력에서 알아보는 표시 | — |
+| `local_ai.base_url` | `http://127.0.0.1:11434/v1` | 로컬 AI 주소(OpenAI 호환). 기본은 Ollama의 문서화된 주소. 다른 컴퓨터 주소로 바꾸면 대화 내용이 그곳으로 전송됨 | 확인: 로컬 실행 |
+| `local_ai.timeout_seconds` / `list_timeout_seconds` | `300.0` / `3.0` | 답 하나와 모델 목록을 기다리는 시간. 모델을 처음 올리는 시간을 포함한 판단값 | 실사용 |
+| `local_ai.reasoning_effort` | `none` | 생각 과정을 꺼서 빠르게 답하게 함. 측정과 같은 값 (`docs/measurements/s9-storage-and-judging.md` §6) | 확인 |
+| `facts.converters` | 대화 내보내기·srt·vtt·whisper.cpp | "기억할 것 뽑기"를 보여 줄 문서 종류 (`docs/design.md` §8.5) | 확인: 시험 |
+| `facts.part_max_chars` | `12000` | AI에게 한 번에 보내는 대화 글자 수. Ollama 기본 문맥 안에 들도록 잡은 판단값 | 실사용 |
+| `facts.max_tokens` | `3000` | 답 길이 상한. 측정과 같은 값 (`docs/measurements/s9-storage-and-judging.md` §6) | 확인 |
+| `facts.category` / `source` | `fact` / `file` | 저장할 분류와 출처. 가져온 파일에서 온 내용이라 외부 내용으로 표시됨 | 확인: 시험 |
+| `facts.date_line` / `prompt` | 문구 | AI에게 주는 대화 날짜와 지시문. 측정에 쓴 지시문에 잡담 제외를 더함 | 로컬 AI로 예시 대화 1개 확인, 큰 표본은 실사용 |
 | `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
 | `web.port` | `8765` | 관리 화면 기본 포트 (충돌 시 CLI `--port` 또는 설정 변경) | — |
 | `web.default_locale` | `ko` | 관리 화면 기본 언어 (`ko`·`en`, 문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |

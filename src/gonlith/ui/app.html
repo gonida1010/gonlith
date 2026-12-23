@@ -369,6 +369,9 @@ async function api(action, payload = {}) {
     suggestions: ["GET", "/api/suggestions"],
     keep_suggestion: ["POST", "/api/suggestions/keep"],
     document: ["GET", `/api/documents/${payload.id}`],
+    facts: ["GET", "/api/facts"],
+    extract_facts: ["POST", `/api/documents/${payload.id}/facts`],
+    resolve_facts: ["POST", `/api/documents/${payload.id}/facts/resolve`],
     undo: ["POST", `/api/history/${payload.position}/undo`],
     clients: ["GET", "/api/clients"],
     connect_client: ["POST", `/api/clients/${payload.client_id}/connect`],
@@ -674,17 +677,72 @@ async function renderTidy(view) {
         ${keep(entry.key, t("tidy_keep"))}
       </div>
     </article>`).join("");
+  const facts = isAppsHost ? "" : data.facts.map((group) => `
+    <article class="card" data-facts="${group.document}">
+      <div class="meta"><strong>${esc(group.title)}</strong><span class="pill">${esc(group.space)}</span></div>
+      ${group.facts.map((fact) => `<label class="content" style="display:block"><input type="checkbox" value="${fact.id}" checked /> ${esc(fact.content)}</label>`).join("")}
+      <div class="actions">
+        <button class="btn primary" data-act="save_facts" data-id="${group.document}">${esc(t("facts_save"))}</button>
+        <button class="btn" data-act="drop_facts" data-id="${group.document}">${esc(t("facts_drop"))}</button>
+        <button class="btn" data-act="source" data-kind="document" data-id="${group.document}">${esc(t("facts_source"))}</button>
+      </div>
+    </article>`).join("");
   const notes = [];
+  if (facts) notes.push(t("facts_hint"));
   if (!data.meaning.enabled) notes.push(t("tidy_needs_meaning"));
   if (data.meaning.waiting) notes.push(t("tidy_waiting", { count: data.meaning.waiting }));
   if (data.meaning.skipped) notes.push(t("tidy_skipped", { count: data.meaning.skipped }));
   if (data.similar_total > data.similar.length) notes.push(t("tidy_more", { count: data.similar_total - data.similar.length }));
   view.innerHTML = `
     ${notes.map((note) => `<div class="meta" style="margin-bottom:10px">${esc(note)}</div>`).join("")}
+    ${facts ? `<section class="group"><h3>${esc(t("facts_title"))}</h3><div class="grid">${facts}</div></section>` : ""}
     ${similar ? `<section class="group"><h3>${esc(t("tidy_similar"))} (${data.similar_total})</h3><div class="grid">${similar}</div></section>` : ""}
     ${expired ? `<section class="group"><h3>${esc(t("tidy_expired"))} (${data.expired.length})</h3><div class="grid">${expired}</div></section>` : ""}
-    ${similar || expired ? "" : `<div class="empty">${esc(t("tidy_empty"))}</div>`}`;
+    ${facts || similar || expired ? "" : `<div class="empty">${esc(t("tidy_empty"))}</div>`}`;
   state.pairs = data.similar;
+}
+
+async function openFactsModal(id) {
+  const { models, run } = await api("facts", { models: 1 });
+  const modal = document.getElementById("modal-body");
+  const options = models.map((name) => `<option ${name === state.factsModel ? "selected" : ""}>${esc(name)}</option>`).join("");
+  modal.innerHTML = `
+    <h2>${esc(t("facts_extract"))}</h2>
+    <div class="content">${esc(t(models.length ? "facts_choose" : "facts_no_model"))}</div>
+    ${models.length ? `<select id="facts-model">${options}</select>` : ""}
+    <div class="meta" id="facts-progress"></div>
+    <div class="actions">
+      ${models.length ? `<button class="btn primary" id="facts-start">${esc(t("facts_start"))}</button>` : ""}
+      <button class="btn" id="d-cancel">${esc(t("cancel"))}</button>
+    </div>`;
+  document.getElementById("modal-backdrop").classList.add("open");
+  document.getElementById("d-cancel").onclick = closeModal;
+  if (run.running) watchFacts();
+  if (!models.length) return;
+  document.getElementById("facts-start").onclick = async () => {
+    try {
+      state.factsModel = document.getElementById("facts-model").value;
+      await api("extract_facts", { id, model: state.factsModel });
+      watchFacts();
+    } catch (err) {
+      showToast(err.message);
+    }
+  };
+}
+
+async function watchFacts() {
+  const start = document.getElementById("facts-start");
+  if (start) start.disabled = true;
+  const { run } = await api("facts");
+  const line = document.getElementById("facts-progress");
+  if (run.running) {
+    if (line) line.textContent = t("facts_running", { done: run.done, total: run.total || "?" });
+    setTimeout(() => watchFacts().catch((err) => showToast(err.message)), 1500);
+    return;
+  }
+  if (line) closeModal();
+  showToast(run.error || t(run.failed ? "facts_done_partly" : "facts_done", { count: run.found, failed: run.failed }));
+  if (state.tab === "tidy") await renderView();
 }
 
 async function openSource(kind, id) {
@@ -788,6 +846,7 @@ async function renderView() {
               <span class="pill">${d.chunks} chunks</span>
             </div>
             <div class="actions">
+              ${d.conversation ? `<button class="btn" data-act="extract_facts" data-id="${d.id}">${esc(t("facts_extract"))}</button>` : ""}
               <button class="btn danger" data-act="trash" data-id="${d.id}">${esc(t("trash"))}</button>
             </div>
           </div>
@@ -1109,6 +1168,13 @@ document.getElementById("view").onclick = async (e) => {
     } else if (act === "tidy_newer") {
       await api("archive", { id, reason: `replaced:#${btn.dataset.newer}` });
       showToast(t("trashed_ok"));
+      await renderView();
+    } else if (act === "extract_facts") {
+      await openFactsModal(id);
+    } else if (act === "save_facts" || act === "drop_facts") {
+      const boxes = act === "save_facts" ? btn.closest("[data-facts]").querySelectorAll("input:checked") : [];
+      const result = await api("resolve_facts", { id, ids: [...boxes].map((box) => Number(box.value)) });
+      showToast(t("facts_saved", { count: result.saved.length }));
       await renderView();
     } else if (act === "keep_suggestion") {
       await api("keep_suggestion", { key: btn.dataset.key });

@@ -67,7 +67,8 @@
 - [x] 문서 나누기 규칙 측정·교체: 구조 경계 600자, 코드·표 보존, 규칙 변경 시 자동 재색인 (`docs/measurements/s9-storage-and-judging.md`)
 - [x] 저장 방식 측정: 찾기용 낱말, 긴 대화를 사실 단위 기억으로 나누기 (`docs/measurements/s9-storage-and-judging.md` §5~§7)
 - [x] 기억에 찾기용 낱말(`search_words`) 저장·검색 (`docs/design.md` §9)
-- [ ] 대화에서 사실을 뽑아 기억으로 저장하고, 검색 결과에 사실과 원문 조각을 함께 주기 (`docs/design.md` §8.5)
+- [x] 대화에서 로컬 AI로 사실 후보를 뽑고 정리함에서 골라 저장 (`docs/design.md` §8.5) · Ollama
+- [ ] 검색 결과에 사실과 원문 조각을 반씩 함께 주기, 다른 검색이 나빠지지 않는지 측정 (`docs/design.md` §8.5)
 - [ ] S9 정리 AI 처리자(로컬·연결된 AI)·미분류 주제 제안·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기 (V12)
 - [ ] S10 공간 공개 범위, 기존 기억 가져오기
 - [ ] S11 진짜 삭제·내보내기

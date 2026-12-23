@@ -8,6 +8,7 @@ import re
 from gonlith import entries
 from gonlith.chunking import chunk_markdown, chunker_name
 from gonlith.config import semantic_installed
+from gonlith.facts import FactCandidates, is_conversation
 from gonlith.index import SearchIndex, dedup_hash
 from gonlith.ingest import (
     IngestError,
@@ -82,6 +83,7 @@ class MemoryService:
         )
         self.problems_store = IngestProblemStore(self.store.connection)
         self.kept_suggestions = KeptSuggestions(self.store.connection)
+        self.fact_candidates = FactCandidates(self.store.connection)
         self.mirror = MarkdownMirror(self.home, self.store.connection, settings)
         self._semantic = None
         self._semantic_stamp = None
@@ -997,6 +999,7 @@ class MemoryService:
             "similar": similar[:shown],
             "similar_total": len(similar),
             "expired": expired,
+            "facts": self._open_facts(),
             "meaning": meaning,
             "status": self.status(),
         }
@@ -1007,6 +1010,47 @@ class MemoryService:
             raise ServiceError("this suggestion is no longer open")
         self.kept_suggestions.keep(key)
         return {"key": key, "kept": True}
+
+    def _open_facts(self):
+        groups = {}
+        for candidate in self.fact_candidates.open():
+            document = self.state.documents.get(candidate["document"])
+            if document is not None and document["status"] == "active":
+                group = groups.setdefault(
+                    candidate["document"],
+                    {"document": candidate["document"], "title": document["title"], "space": document["space"], "facts": []},
+                )
+                group["facts"].append({"id": candidate["id"], "content": candidate["content"]})
+        return list(groups.values())
+
+    def conversation(self, document_id):
+        document = self.get_document(document_id)
+        if document["status"] != "active" or not is_conversation(self.state.documents[document_id], self.settings):
+            raise ServiceError(f"document {document_id} is not an active conversation")
+        return document
+
+    def resolve_facts(self, document_id, chosen, *, client=None):
+        self.refresh()
+        group = next((group for group in self._open_facts() if group["document"] == document_id), None)
+        waiting = {fact["id"]: fact["content"] for fact in group["facts"]} if group else {}
+        if not waiting or not set(chosen) <= set(waiting):
+            raise ServiceError("these facts are no longer waiting")
+        options = self.settings["facts"]
+        saved = []
+        for number in sorted(set(chosen)):
+            outcome = self.remember(
+                waiting[number],
+                category=options["category"],
+                space=group["space"],
+                source=options["source"],
+                client=client,
+                writer="human",
+                derived_from=[document_id],
+            )
+            self.fact_candidates.resolve([number], "saved")
+            saved.append(outcome["id"])
+        self.fact_candidates.resolve(sorted(set(waiting) - set(chosen)), "skipped")
+        return {"saved": saved, "skipped": len(waiting) - len(set(chosen))}
 
     def tidy_exact_duplicates(self):
         self.refresh()
@@ -1273,6 +1317,7 @@ class MemoryService:
                     "source_uri": doc["source_uri"],
                     "media_type": doc["media_type"],
                     "converter": doc["converter"],
+                    "conversation": is_conversation(doc, self.settings),
                     "raw_hash": doc["raw_hash"],
                     "tags": list(doc["tags"]),
                     "status": doc["status"],

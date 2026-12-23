@@ -206,4 +206,5 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | `worker_lease`, `jobs` | `role`, `owner_id`, `pid`, `expires_at` / `id`, `kind`, `payload_json`, `status`, `attempts`, `error` | SQLite `BEGIN IMMEDIATE` 기반 만료형 백그라운드 담당 리스(`role = watcher`)·폴더별 동기화 리스(`role = sync:<폴더 id>`)와 영속 작업 큐 (`docs/design.md` §6) |
 | `watch_folders`, `watched_files` | `id`, `path`, `space`, `include_extensions`, `exclude_patterns` / `folder_id`, `file_path`, `raw_hash`, `doc_position`, `mtime_ns` | 감시 폴더 등록과 파일 해시·문서 매핑 파생 표 (`docs/design.md` §8.4) |
 | `tidy_kept` | `key TEXT PRIMARY KEY`, `kept_at` | 정리함에서 "둘 다 두기·그대로 두기"를 고른 제안. 키는 종류와 내용 해시로 만들어 내용이 바뀌면 다시 제안 (`docs/design.md` §10.1) |
+| `fact_candidates` | `id`, `document`, `content`, `status`(open·saved·skipped), `model`, `created_at`, 문서·내용 조합은 하나만 | 대화에서 뽑은 사실 후보와 사람이 고른 결과. 지우면 버린 후보가 다시 제안될 수 있음 (`docs/design.md` §8.5) |
 | `semantic.db` (별도 파일): `vectors`, `meta` | `text_hash BLOB PRIMARY KEY`, `tokens`, `data` / `key`, `value` | 의미 검색 벡터. 키는 내용의 SHA-256, `data`는 토큰마다 int8 128개. 모델이 바뀌면 비우고, 백업에 넣지 않음 (`docs/design.md` §9) |

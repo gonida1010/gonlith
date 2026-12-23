@@ -3,11 +3,13 @@ from contextlib import asynccontextmanager
 from importlib.resources import files
 import json
 import secrets
+import sqlite3
 import threading
 from urllib.parse import urlparse
 import uuid
 
 from starlette.applications import Starlette
+from starlette.concurrency import run_in_threadpool
 from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.routing import Route
@@ -54,6 +56,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     token_state = {"launch": launch_token, "sessions": set()}
     html_body = render_ui_html(settings)
     holder = {}
+    facts_run = {"running": False, "document": None, "done": 0, "total": 0, "found": 0, "failed": 0, "error": None}
     semantic_install = {"running": False, "done": 0, "total": 0, "error": None}
 
     @asynccontextmanager
@@ -494,7 +497,55 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         remove_model(home, settings)
         return JSONResponse(_service().semantic_status())
 
+    async def api_facts(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        from gonlith.facts import installed_models
+
+        models = await run_in_threadpool(installed_models, settings) if "models" in request.query_params else None
+        return JSONResponse({"run": dict(facts_run), "models": models})
+
+    async def api_extract_facts(request):
+        async def action():
+            from gonlith.facts import FactsError, extract_facts
+
+            document_id = int(request.path_params["document_id"])
+            model = (await request.json())["model"]
+            if not isinstance(model, str) or not model:
+                raise ServiceError("choose a model")
+            document = _service().conversation(document_id)
+            if facts_run["running"]:
+                raise ServiceError("another conversation is being read; try again when it is done")
+
+            def progress(done, total):
+                facts_run.update(done=done, total=total)
+
+            def run():
+                try:
+                    facts_run.update(extract_facts(home, settings, document_id, document["content"], model, progress=progress))
+                except (FactsError, sqlite3.Error) as error:
+                    facts_run.update(error=str(error))
+                finally:
+                    facts_run.update(running=False)
+
+            facts_run.update(running=True, document=document_id, done=0, total=0, found=0, failed=0, error=None)
+            threading.Thread(target=run, name="gonlith-facts", daemon=True).start()
+            return {"run": dict(facts_run)}
+
+        return await _service_action(request, action, 202)
+
+    async def api_resolve_facts(request):
+        async def action():
+            chosen = (await request.json())["ids"]
+            return _service().resolve_facts(int(request.path_params["document_id"]), chosen, client="web-ui")
+
+        return await _service_action(request, action)
+
     routes = [
+        Route("/api/facts", api_facts, methods=["GET"]),
+        Route("/api/documents/{document_id:int}/facts", api_extract_facts, methods=["POST"]),
+        Route("/api/documents/{document_id:int}/facts/resolve", api_resolve_facts, methods=["POST"]),
         Route("/auth", auth_exchange, methods=["GET"]),
         Route("/", index_page, methods=["GET"]),
         Route("/api/status", api_status, methods=["GET"]),
