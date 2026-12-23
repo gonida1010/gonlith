@@ -1,5 +1,6 @@
 # 검증된 상태에서 만드는 파생 검색 색인(SQLite FTS5, BM25)과 완전 중복 확인용 정규화 해시 표 (docs/design.md §7.3, §9)
 import hashlib
+import json
 import re
 
 from gonlith.tokens import normalize, tokenizer
@@ -178,15 +179,16 @@ class SearchIndex:
         )
         return [row[0] for row in rows]
 
-    def candidates(self, query, spaces, limit):
+    def candidates(self, query, spaces, limit, positions=()):
         tokens = self.tokenize(query)
-        if not tokens or not spaces or limit <= 0:
+        if not tokens or not (spaces or positions) or limit <= 0:
             return []
         marks = ", ".join("?" for _ in spaces)
         rows = self.connection.execute(
-            f"SELECT rowid, bm25(search_fts, ?, ?, ?, 0.0) FROM search_fts WHERE search_fts MATCH ? AND space IN ({marks}) "
+            f"SELECT rowid, bm25(search_fts, ?, ?, ?, 0.0) FROM search_fts WHERE search_fts MATCH ? "
+            f"AND (space IN ({marks}) OR rowid IN (SELECT value FROM json_each(?))) "
             "ORDER BY bm25(search_fts, ?, ?, ?, 0.0) LIMIT ?",
-            (*self.bm25_weights, _match_expression(tokens), *spaces, *self.bm25_weights, limit),
+            (*self.bm25_weights, _match_expression(tokens), *spaces, json.dumps(sorted(positions)), *self.bm25_weights, limit),
         )
         return [(position, -score) for position, score in rows]
 

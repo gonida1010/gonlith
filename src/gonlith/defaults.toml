@@ -94,13 +94,32 @@ max_output_chars = 8000
 
 [memory]
 default_category = "fact"
-categories = ["preference", "fact", "person", "project", "procedure", "event", "note"]
+categories = ["preference", "fact", "person", "project", "procedure", "event", "insight", "note"]
 default_source = "conversation"
+
+[insights]
+category = "insight"
+brief_category = "note"
+brief_heading = "[시작 노트] {topic}"
+related_limit = 10
+preselect_top = 1
+shared_extra = 3
+excluded_spaces = []
+private_visibility = ["hidden", "local_only"]
+merge_reason = "merged:#{id}"
+unmerge_reason = "unmerge:#{id}"
+
+[tidy]
+similar_threshold = 0.684
+max_tokens = 60000
+show_limit = 20
+auto_exact_duplicates = true
+duplicate_reason = "auto-duplicate:#{id}"
 
 [server]
 name = "gonlith"
 instructions = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember in the user's language and include 2-3 short keyword tags. Before answering questions that may depend on what you already know about the user or this project, call search; if nothing relevant is found, retry once with a broader synonym. Use forget only when the user asks to remove something; it moves the memory to the trash."
-remember_description = "Save one short memory (a preference, fact, person, project decision, procedure or event) so any connected AI can use it later. Returns the memory id; an identical memory in the same space is not saved twice."
+remember_description = "Save one short memory (a preference, fact, person, project decision, procedure or event) so any connected AI can use it later. Use category insight for a lesson or conclusion worth reusing elsewhere: put the conclusion on the first line and the topic in tags. Returns the memory id; an identical memory in the same space is not saved twice."
 search_description = "Search the user's memories in the current space and the personal space. Supports optional as_of date/timestamp filtering. Results show where each memory came from."
 forget_description = "Move a memory to the trash by id (the user can restore it). Use only when the user asks to remove or correct something."
 ingest_description = "Ingest a local file path (md, txt, pdf, docx) or http/https web URL into the knowledge store, chunked with contextual headers and indexed for search."
@@ -113,6 +132,9 @@ ui_app_title = "Gonlith Memory Manager"
 save_learnings_name = "save-learnings"
 save_learnings_description = "Review this conversation and save durable user preferences, facts, or project decisions with remember."
 save_learnings_template = "Review the current conversation and call remember for any durable user preferences, personal facts, procedures, or project decisions worth keeping in space '{space}'. Save each item concisely in the user's language with relevant tags, and skip transient chatter."
+save_insights_name = "save-insights"
+save_insights_description = "Save the key takeaways of this conversation so they can be reused for other topics and projects."
+save_insights_template = "Pick the few key takeaways from the current conversation that would still be useful for a different topic or project later. First call search to see whether each one is already saved and which tags are in use. Save each new one with remember in space '{space}' using category insight, in the user's language: the conclusion on the first line, then conditions, numbers or reasons only if they matter. Reuse existing topic tags. Skip details that only matter to this conversation."
 review_memories_name = "review-memories"
 review_memories_description = "Search current memories for a space and list duplicates, conflicts, or outdated items."
 review_memories_template = "Use search to inspect stored memories in space '{space}', then list any duplicates, conflicting facts, or outdated items and ask the user before calling forget."

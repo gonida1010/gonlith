@@ -242,6 +242,7 @@ class SemanticIndex:
         self._items = []
         self._cache = {}
         self._layout = None
+        self._similarity = None
 
     def _database(self):
         if self._connection is None:
@@ -383,6 +384,37 @@ class SemanticIndex:
                 norms = np.linalg.norm(vectors.astype(np.float32), axis=1)
                 self._layout.append((members, vectors, 1 / norms, np.concatenate([[0], np.cumsum(lengths)[:-1]])))
         return self._layout
+
+    def similarity(self, positions):
+        with self._lock:
+            self._load_vectors()
+            ready, tokens, skipped = [], 0, 0
+            memories = [item for item in self._items if item.get("position") in positions and item["key"] in self._cache]
+            for item in sorted(memories, key=lambda item: -item["position"]):
+                size = len(self._cache[item["key"]])
+                if tokens + size > self.settings["tidy"]["max_tokens"]:
+                    skipped += 1
+                    continue
+                ready.append(item)
+                tokens += size
+            stamp = tuple((item["position"], item["key"]) for item in ready)
+            if self._similarity is None or self._similarity[0] != stamp:
+                self._similarity = (stamp, self._pairwise([self._cache[item["key"]] for item in ready]))
+            return [item["position"] for item in ready], self._similarity[1], skipped
+
+    def _pairwise(self, rows):
+        if not rows:
+            return np.empty((0, 0), dtype=np.float32)
+        lengths = np.array([len(row) for row in rows])
+        starts = np.concatenate([[0], np.cumsum(lengths)[:-1]])
+        vectors = np.concatenate(rows).astype(np.float32)
+        vectors /= np.linalg.norm(vectors, axis=1, keepdims=True)
+        best = np.empty((len(vectors), len(rows)), dtype=np.float32)
+        for start in range(0, len(vectors), self.options["scan_block_tokens"]):
+            block = vectors[start : start + self.options["scan_block_tokens"]] @ vectors.T
+            best[start : start + len(block)] = np.maximum.reduceat(block, starts, axis=1)
+        directed = np.add.reduceat(best, starts, axis=0) / lengths[:, None]
+        return (directed + directed.T) / 2
 
     def candidates(self, query, limit, accept):
         with self._lock:

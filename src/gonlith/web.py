@@ -276,6 +276,69 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         live = request.query_params.get("live", "0") == "1"
         return JSONResponse(run_doctor(home, settings, live=live, user_home=user_home))
 
+    async def api_insights(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        return JSONResponse(_service().insights())
+
+    async def _service_action(request, action, status_code=200):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        try:
+            return JSONResponse(await action(), status_code=status_code)
+        except KeyError as error:
+            return JSONResponse({"error": f"missing field {error}"}, status_code=400)
+        except ServiceError as error:
+            return JSONResponse({"error": str(error)}, status_code=400)
+
+    async def api_related_insights(request):
+        async def action():
+            return _service().related_insights(request.query_params.get("topic", ""))
+
+        return await _service_action(request, action)
+
+    async def api_start_insights(request):
+        async def action():
+            body = await request.json()
+            return _service().start_from_insights(body["topic"], body["ids"], space=body["space"], client="web-ui")
+
+        return await _service_action(request, action, 201)
+
+    async def api_merge(request):
+        async def action():
+            body = await request.json()
+            return _service().merge(
+                body["ids"], body["content"], space=body.get("space") or None, tags=body.get("tags"), client="web-ui"
+            )
+
+        return await _service_action(request, action, 201)
+
+    async def api_unmerge(request):
+        async def action():
+            return _service().unmerge(int(request.path_params["memory_id"]), client="web-ui")
+
+        return await _service_action(request, action)
+
+    async def api_suggestions(request):
+        async def action():
+            return _service().suggestions()
+
+        return await _service_action(request, action)
+
+    async def api_keep_suggestion(request):
+        async def action():
+            return _service().keep_suggestion((await request.json())["key"])
+
+        return await _service_action(request, action)
+
+    async def api_get_document(request):
+        async def action():
+            return _service().get_document(int(request.path_params["document_id"]))
+
+        return await _service_action(request, action)
+
     async def api_list_documents(request):
         denied = _require_auth(request)
         if denied:
@@ -452,7 +515,15 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         Route("/api/semantic", api_semantic, methods=["GET"]),
         Route("/api/semantic", api_enable_semantic, methods=["POST"]),
         Route("/api/semantic", api_disable_semantic, methods=["DELETE"]),
+        Route("/api/insights", api_insights, methods=["GET"]),
+        Route("/api/insights/related", api_related_insights, methods=["GET"]),
+        Route("/api/insights/start", api_start_insights, methods=["POST"]),
+        Route("/api/memories/merge", api_merge, methods=["POST"]),
+        Route("/api/memories/{memory_id:int}/unmerge", api_unmerge, methods=["POST"]),
+        Route("/api/suggestions", api_suggestions, methods=["GET"]),
+        Route("/api/suggestions/keep", api_keep_suggestion, methods=["POST"]),
         Route("/api/documents", api_list_documents, methods=["GET"]),
+        Route("/api/documents/{document_id:int}", api_get_document, methods=["GET"]),
         Route("/api/documents/upload", api_upload_document, methods=["POST"]),
         Route("/api/documents/url", api_ingest_url, methods=["POST"]),
         Route("/api/documents/problems/{problem_id:int}/resolve", api_resolve_problem, methods=["POST"]),

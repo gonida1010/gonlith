@@ -66,3 +66,5 @@
 | 2026-12-03 | **D14** S7 한국어 검색 후보군: `fastembed`·`model2vec`·`sqlite-vec`에 더해 `KURE-v2`·`KURE-v3`·`KURE-Reranker`·`Qwen3-Embedding/Reranker-0.6B`·`zvec`을 측정 후보에 포함 (S7 착수 시 Python 3.14 호환 확인 후 실측) | 사용자 결정, `docs/design.md` §9, `docs/research.md` §11.3 |
 | 2026-12-23 | 감시·백업은 MCP 서버와 관리 화면이 켜질 때 자동 실행(`watch.background`), 백업은 24시간마다. 감시기는 자기가 수집했고 다른 감시 파일이 쓰지 않는 문서만 휴지통으로 보냄 | `docs/design.md` §6, §8.4, `docs/measurements/s6-watch-backup.md` §6 |
 | 2026-12-23 | 의미 검색은 KURE-v2 int8 하나, 기본 꺼짐. 켜면 단어 검색과 섞지 않고 의미 순위만 쓴다. 공식 파일을 받아 로컬에서 변환하므로 별도 모델 호스팅 없음 | `docs/design.md` §9, `docs/measurements/s7-semantic-search.md` |
+| 2026-12-23 | "핵심 모음"(S7b)을 설계에 넣고 정리 제안(S8)보다 먼저 한다. 연구 전용이 아니라 일반인·개발자 모두 쓰는 범용 기능이어야 하고, 특정 AI 모델에 묶이지 않는다 | 사용자 결정, `docs/design.md` §7.5, §16 |
+| 2026-12-23 | 정리함(S8)은 비슷한 짝과 어긋나는 짝을 구분하지 않고 함께 보여 주며 사람이 고른다. 짝 찾기는 의미 검색이 켜져 있을 때만 하고, 서로 가장 비슷한 짝만 보여 준다. 미분류 제안과 "모두 추천대로"는 S9로 옮긴다 | `docs/design.md` §10.1, `docs/measurements/s8-tidy.md` |

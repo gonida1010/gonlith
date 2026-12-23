@@ -61,6 +61,19 @@
 | `semantic.search_budget_seconds` | `0.5` | 검색 중 새 항목을 색인하는 데 쓰는 시간. 짧은 기억 약 100개 분량. 판단값 | 저사양 기기 측정 |
 | `semantic.pinned_margin` | `0.018` | 중요 기억에 더하는 점수. 의미 평가셋 상위 5개에서 이웃한 순위의 점수 차 중앙값 | 정리 단계(S8) 이후 |
 | `semantic.idle_unload_seconds` | `600.0` | 이 시간 동안 쓰지 않으면 모델을 메모리에서 내림. 다시 올리는 데 약 0.15초. 판단값 | — |
+| `insights.category`, `insights.brief_category` | `insight`, `note` | 핵심과 시작 노트로 쓰는 기억 분류. 새 항목 종류를 만들지 않기 위함 (`docs/design.md` §7.5) | — |
+| `insights.brief_heading` | `[시작 노트] {topic}` | 시작 노트 첫 줄 문구 | — |
+| `insights.related_limit` | `10` | 새로 시작하기에서 보여 줄 후보 수. `search.default_limit`과 같게 | 실제 사용 |
+| `insights.preselect_top` | `1` | 미리 체크할 상위 순위 수 (`docs/measurements/s7b-insights.md` §1) | 실제 사용 |
+| `insights.shared_extra` | `3` | 다른 공간의 핵심을 검색 결과에 덧붙이는 최대 개수. 판단값. 자기 공간 결과는 줄지 않음 (`docs/measurements/s7b-insights.md` §2) | 실제 사용 |
+| `insights.excluded_spaces` | `[]` | 핵심을 다른 공간과 공유하지 않을 공간 | — |
+| `insights.private_visibility` | `["hidden", "local_only"]` | 항상 공유하지 않는 공개 범위 (`docs/design.md` §11.3) | — |
+| `insights.merge_reason`, `insights.unmerge_reason` | `merged:#{id}`, `unmerge:#{id}` | 합치기를 한 번에 되돌리려고 이력에 남기는 표시 | — |
+| `tidy.similar_threshold` | `0.684` | 비슷한 짝으로 보는 점수. 한 사람당 잘못된 알림 0.5건 기준 (`docs/measurements/s8-tidy.md` §1) | 실제 사용 |
+| `tidy.max_tokens` | `60000` | 한 번에 비교하는 기억의 토큰 합. 넘으면 오래된 것부터 빼고 화면에 알림. 판단값 | 저사양 기기 측정 |
+| `tidy.show_limit` | `20` | 한 화면에 보여 줄 짝 수. 판단값. 전체 개수는 따로 표시 | 실제 사용 |
+| `tidy.auto_exact_duplicates` | `true` | 완전 중복 자동 정리 (`docs/decisions.md` D10) | — |
+| `tidy.duplicate_reason` | `auto-duplicate:#{id}` | 자동 정리를 이력에서 알아보는 표시 | — |
 | `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
 | `web.port` | `8765` | 관리 화면 기본 포트 (충돌 시 CLI `--port` 또는 설정 변경) | — |
 | `web.default_locale` | `ko` | 관리 화면 기본 언어 (`ko`·`en`, 문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |
@@ -73,7 +86,7 @@
 | `limits.max_writes_per_hour` | `300` | 시간당 AI 자동 저장 상한 (`docs/design.md` §14.2). 다중 세션 반복 주입 차단 | 실사용·하네스 관찰 |
 | `profile.max_memories_per_category` | `5` | `gonlith://profile/{space}` 분류별 표시 기억 수 상한. 세션 시작 컨텍스트 과다 점유 방지 (`docs/design.md` §11.1) | S2 반복 하네스 토큰 절감 측정 |
 | `profile.max_output_chars` | `8000` | `gonlith://profile/{space}` 전체 글자 수 상한 (출력 예산의 약 1/6, 2~3천 토큰 수준 유지) | S2 반복 하네스 측정 |
-| `memory.default_category`, `memory.categories` | `fact`, 7종 | `docs/design.md` §7.2 분류 목록 | — |
+| `memory.default_category`, `memory.categories` | `fact`, 8종 | `docs/design.md` §7.2 분류 목록 | — |
 | `memory.default_source` | `conversation` | AI가 `source`를 생략하는 가장 흔한 경우는 대화 중 저장 | — |
 | `server.*`, `prompts.*` | 안내문·도구 설명·프롬프트 문구 | 코드에 넣지 않는 문구 (AGENTS.md 하드코딩 금지) | 클라이언트·하네스 시험 결과로 다듬음 |
 | `text.external_open`, `text.external_close`, `text.external_notice`, `text.omitted_notice`, `text.laundering_notice` | 구획·생략·세탁 주의 문구 | `docs/design.md` §14.2 | — |

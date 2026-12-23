@@ -15,6 +15,7 @@ from gonlith.ingest import sha256_hex
 from gonlith.mirror import is_inside_mirror
 from gonlith.service import MemoryService, ServiceError
 from gonlith.store import Store, StoreError
+from gonlith.tidy import exact_duplicate_groups
 from gonlith.verify import replay
 
 SCHEMA = """
@@ -650,6 +651,7 @@ class BackgroundWorker:
         self.stop_event = threading.Event()
         self._thread = None
         self._backup_retry_at = 0.0
+        self._tidied_root = None
 
     def start(self):
         self._thread = threading.Thread(target=self.run, name="gonlith-background", daemon=True)
@@ -690,6 +692,7 @@ class BackgroundWorker:
                     self.home, self.settings, session=self.owner_id, default_space=self.default_space
                 )
                 try:
+                    self._tidy(service)
                     self._embed(service, keep_alive)
                     self._serve_folders(WatchManager(service), keep_alive)
                 finally:
@@ -702,7 +705,18 @@ class BackgroundWorker:
 
     def _has_work(self, connection):
         pending = connection.execute("SELECT 1 FROM jobs WHERE status = 'pending' LIMIT 1").fetchone()
-        return pending is not None or bool(self._available_paths(connection)) or self._semantic_backlog(connection)
+        return pending is not None or bool(self._available_paths(connection)) or self._semantic_backlog(connection) or self._duplicates_waiting(connection)
+
+    def _duplicates_waiting(self, connection):
+        if not self.settings["tidy"]["auto_exact_duplicates"]:
+            return False
+        row = connection.execute("SELECT value FROM index_meta WHERE key = 'root'").fetchone()
+        return row is not None and row[0] != self._tidied_root and bool(exact_duplicate_groups(connection))
+
+    def _tidy(self, service):
+        if self._duplicates_waiting(service.store.connection):
+            service.tidy_exact_duplicates()
+            self._tidied_root = service.store.connection.execute("SELECT value FROM index_meta WHERE key = 'root'").fetchone()[0]
 
     def _semantic_backlog(self, connection):
         if not semantic_installed(self.home, self.settings):
@@ -749,6 +763,7 @@ class BackgroundWorker:
             if changes or catch_up:
                 manager.sync_all(full=False, keep_alive=keep_alive)
             catch_up = catch_up and bool(changes)
+            self._tidy(manager.service)
             self._embed(manager.service, keep_alive)
             self._backup_if_due(manager.connection)
             if self._available_paths(manager.connection) != paths:

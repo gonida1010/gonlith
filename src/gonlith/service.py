@@ -20,6 +20,7 @@ from gonlith.ingest import (
 )
 from gonlith.mirror import MarkdownMirror
 from gonlith.store import Store, StoreError, sync_folder_warning
+from gonlith.tidy import KeptSuggestions, exact_duplicate_groups, suggestion_key
 from gonlith.verify import extend, read_content, replay, sync_checkpoint, verify_with_checkpoint
 
 _UNSET = object()
@@ -77,6 +78,7 @@ class MemoryService:
             settings["search"]["bm25_weights"],
         )
         self.problems_store = IngestProblemStore(self.store.connection)
+        self.kept_suggestions = KeptSuggestions(self.store.connection)
         self.mirror = MarkdownMirror(self.home, self.store.connection, settings)
         self._semantic = None
         self._semantic_stamp = None
@@ -128,23 +130,27 @@ class MemoryService:
         semantic.unload()
         return count
 
-    def _candidates(self, query, scope, kinds, limit):
-        memories = self.index.candidates(query, scope, limit) if "memory" in kinds else []
+    def _candidates(self, query, scope, kinds, limit, positions=frozenset()):
+        memories = self.index.candidates(query, scope, limit, positions) if "memory" in kinds else []
         chunks = self.index.chunk_candidates(query, scope, limit) if "document" in kinds else []
         semantic = self.semantic_index()
         if semantic is None:
             return memories, chunks, "keyword"
         semantic.embed_pending(budget_seconds=float(self.settings["semantic"]["search_budget_seconds"]))
-        ranked = semantic.candidates(query, limit, lambda item: item["space"] in scope and item["kind"] in kinds)
+        ranked = semantic.candidates(
+            query,
+            limit,
+            lambda item: item["kind"] in kinds and (item["space"] in scope or item.get("position") in positions),
+        )
         waiting = semantic.pending()
-        positions = {item["position"] for item in waiting if item["kind"] == "memory"}
+        waiting_positions = {item["position"] for item in waiting if item["kind"] == "memory"}
         chunk_ids = {item["chunk"]["chunk_id"] for item in waiting if item["kind"] == "document"}
         scores = [score for _, score in ranked] or [0.0]
 
         def interleaved(rank):
             return scores[min(rank, len(scores) - 1)]
 
-        memories = [position for position, _ in memories if position in positions]
+        memories = [position for position, _ in memories if position in waiting_positions]
         chunks = [chunk for chunk in chunks if chunk["chunk_id"] in chunk_ids]
         memories = [(position, interleaved(rank)) for rank, position in enumerate(memories)]
         chunks = [dict(chunk, score=interleaved(rank)) for rank, chunk in enumerate(chunks)]
@@ -407,7 +413,7 @@ class MemoryService:
         }
         return outcome
 
-    def search(self, query, *, spaces=None, limit, as_of=None, kinds=None):
+    def search(self, query, *, spaces=None, limit, as_of=None, kinds=None, share_insights=True, only_insights=False):
         self.refresh()
         max_limit = self.settings["search"]["max_limit"]
         if not isinstance(limit, int) or isinstance(limit, bool) or not 1 <= limit <= max_limit:
@@ -418,7 +424,8 @@ class MemoryService:
         unknown = active_kinds - {"memory", "document"}
         if unknown:
             raise ServiceError(f"unknown kinds {sorted(unknown)}")
-        scope = list(dict.fromkeys(spaces or [self.default_space, self.personal_space]))
+        scope = [] if only_insights else list(dict.fromkeys(spaces or [self.default_space, self.personal_space]))
+        shared = self._shared_insights() if only_insights or share_insights else frozenset()
         pinned_boost = float(self.settings["search"]["pinned_boost"])
         pinned_margin = float(self.settings["semantic"]["pinned_margin"])
         fetch_limit = max(limit * 4, max_limit)
@@ -427,7 +434,7 @@ class MemoryService:
             warnings.append(self._sync_warning)
         if as_of is not None:
             active_kinds.discard("document")
-        memory_hits, chunk_hits, ranking = self._candidates(query, scope, active_kinds, fetch_limit)
+        memory_hits, chunk_hits, ranking = self._candidates(query, scope, active_kinds, fetch_limit, shared)
         for position, score in memory_hits:
             memory = self.state.memories.get(position)
             if memory is None or memory["status"] != "active":
@@ -473,7 +480,12 @@ class MemoryService:
                 }
             )
         results.sort(key=lambda item: item["score"], reverse=True)
-        results = results[:limit]
+        if scope:
+            own = [item for item in results if item["space"] in scope][:limit]
+            extra = [item for item in results[:limit] if item["space"] not in scope][: self.settings["insights"]["shared_extra"]]
+            results = sorted([*own, *extra], key=lambda item: item["score"], reverse=True)
+        else:
+            results = results[:limit]
         for item in results:
             if item["origin"] == "external" and item["id"] not in self._recent_external_ids:
                 self._recent_external_ids.append(item["id"])
@@ -584,6 +596,8 @@ class MemoryService:
             raise ServiceError(f"memory {target_id} not found")
         kind = event["kind"]
         reason = f"undo:#{event_position}"
+        if kind == "memory" and self._merged_into(target_id):
+            return {"undone_position": event_position, "action": "unmerge", **self.unmerge(target_id, client=client, writer=writer)}
         if kind == "archive":
             outcome = self.restore(target_id, client=client, writer=writer, reason=reason)
             return {"undone_position": event_position, "action": "restore", **outcome}
@@ -649,7 +663,7 @@ class MemoryService:
             if spaces:
                 search_settings = self.settings["search"]
                 cap = search_settings["default_limit" if semantic_installed(self.home, self.settings) else "max_limit"]
-                found = self.search(query.strip(), spaces=spaces, limit=min(effective_limit, cap), kinds=["memory"])
+                found = self.search(query.strip(), spaces=spaces, limit=min(effective_limit, cap), kinds=["memory"], share_insights=False)
                 for memory in found["results"]:
                     if category and memory["category"] != category:
                         continue
@@ -713,6 +727,308 @@ class MemoryService:
             if text is not None:
                 prev_text = text
         return {**_memory_summary(memory, current_content), "versions": list(reversed(versions))}
+
+    def _shared_insights(self):
+        options = self.settings["insights"]
+        private = set(options["excluded_spaces"]) | {
+            space for space, scope in self.settings["spaces"]["visibility"].items() if scope in options["private_visibility"]
+        }
+        return frozenset(
+            position
+            for position, memory in self._active().items()
+            if memory["category"] == options["category"] and memory["space"] not in private
+        )
+
+    def _merged_into(self, target_id):
+        reason = self.settings["insights"]["merge_reason"].format(id=target_id)
+        return [
+            position
+            for position, memory in self.state.memories.items()
+            if memory["status"] == "archived" and memory["archive_reason"] == reason
+        ]
+
+    def _source_summary(self, position):
+        memory = self.state.memories.get(position)
+        if memory is not None:
+            content = read_content(self.state, self.store, position) or ""
+            return {
+                "id": position,
+                "kind": "memory",
+                "title": content.partition("\n")[0],
+                "status": memory["status"],
+                "changed_at": memory["versions"][-1]["position"],
+            }
+        document = self.state.documents[position]
+        return {
+            "id": position,
+            "kind": "document",
+            "title": document["title"],
+            "status": document["status"],
+            "changed_at": position,
+        }
+
+    def _insight_summary(self, position):
+        memory = self.state.memories[position]
+        content = read_content(self.state, self.store, position)
+        if content is None:
+            return None
+        return {
+            **_memory_summary(memory, content),
+            "sources": [self._source_summary(source) for source in memory["derived_from"]],
+            "merged_from": sorted(self._merged_into(position)),
+        }
+
+    def insights(self):
+        self.refresh()
+        category = self.settings["insights"]["category"]
+        ordered = sorted(
+            (memory for memory in self._active().values() if memory["category"] == category),
+            key=lambda memory: (memory["pinned"], memory["updated_at"], memory["position"]),
+            reverse=True,
+        )
+        items = [item for memory in ordered if (item := self._insight_summary(memory["position"])) is not None]
+        topics = Counter(tag for item in items for tag in item["tags"])
+        briefs = [
+            {**_memory_summary(memory, content), "stale_sources": self._stale_sources(memory)}
+            for memory in sorted(self._active().values(), key=lambda memory: memory["position"], reverse=True)
+            if memory["category"] == self.settings["insights"]["brief_category"]
+            and any(self.state.memories.get(p, {}).get("category") == category for p in memory["derived_from"])
+            and (content := read_content(self.state, self.store, memory["position"])) is not None
+        ]
+        return {
+            "items": items,
+            "briefs": briefs,
+            "topics": [{"topic": topic, "count": count} for topic, count in sorted(topics.items(), key=lambda t: (-t[1], t[0]))],
+            "spaces": sorted({memory["space"] for memory in self._active().values()} | {self.default_space}),
+            "status": self.status(),
+        }
+
+    def related_insights(self, topic):
+        self.refresh()
+        if not isinstance(topic, str) or not topic.strip():
+            raise ServiceError("topic must be a non-empty string")
+        wanted = topic.casefold()
+        tagged = [
+            position
+            for position in self._shared_insights()
+            if any(tag.casefold() in wanted for tag in self.state.memories[position]["tags"])
+        ]
+        found = self.search(topic, limit=self.settings["insights"]["related_limit"], kinds=["memory"], only_insights=True)
+        ranked = [memory["id"] for memory in found["results"]]
+        order = {position: rank for rank, position in enumerate(ranked)}
+        suggested = {*tagged, *ranked[: self.settings["insights"]["preselect_top"]]}
+        tagged.sort(key=lambda position: (order.get(position, len(order)), position))
+        items = []
+        for position in dict.fromkeys([*tagged, *ranked]):
+            item = self._insight_summary(position)
+            if item is not None:
+                items.append({**item, "tag_match": position in tagged, "suggested": position in suggested})
+        return {"topic": topic.strip(), "items": items, "ranking": found["ranking"], "warnings": found["warnings"]}
+
+    def _chosen(self, ids, category=None):
+        chosen = sorted(set(ids))
+        for position in chosen:
+            memory = self.state.memories.get(position)
+            if memory is None or memory["status"] != "active" or category not in (None, memory["category"]):
+                raise ServiceError(f"{position} is not an active {category or 'memory'}")
+        return chosen
+
+    def _inherited_source(self, positions):
+        external = [self.state.memories[p]["source"] for p in positions if self.state.memories[p]["origin"] == "external"]
+        return external[0] if external else "user_typed"
+
+    def start_from_insights(self, topic, ids, *, space, client=None, writer="human"):
+        self.refresh()
+        chosen = self._chosen(ids, self.settings["insights"]["category"])
+        if not chosen or not isinstance(topic, str) or not topic.strip():
+            raise ServiceError("choose a topic and at least one insight")
+        if not isinstance(space, str) or not space.strip():
+            raise ServiceError("space must be a non-empty string")
+        options = self.settings["insights"]
+        lines = [options["brief_heading"].format(topic=topic.strip())]
+        for position in chosen:
+            content = read_content(self.state, self.store, position)
+            if content is None:
+                raise ServiceError(f"{position} failed its integrity check")
+            lines.append(f"- {content.partition(chr(10))[0]} (#{position})")
+        return self.remember(
+            "\n".join(lines),
+            category=options["brief_category"],
+            space=space.strip(),
+            source=self._inherited_source(chosen),
+            client=client,
+            writer=writer,
+            derived_from=chosen,
+        )
+
+    def _stale_sources(self, memory):
+        written = memory["versions"][-1]["position"]
+        sources = [self._source_summary(source) for source in memory["derived_from"]]
+        return [source for source in sources if source["status"] != "active" or source["changed_at"] > written]
+
+    def merge(self, ids, content, *, space=None, tags=None, client=None, writer="human"):
+        self.refresh()
+        chosen = self._chosen(ids)
+        if len(chosen) < 2:
+            raise ServiceError("choose at least two memories to merge")
+        members = [self.state.memories[position] for position in chosen]
+        newest = max(members, key=lambda member: member["versions"][-1]["position"])
+        outcome = self.remember(
+            content,
+            category=newest["category"],
+            space=space or members[0]["space"],
+            valid_from=newest["valid_from"],
+            valid_to=newest["valid_to"],
+            tags=sorted({tag for member in members for tag in member["tags"]}) if tags is None else tags,
+            source=self._inherited_source(chosen),
+            client=client,
+            writer=writer,
+            derived_from=chosen,
+        )
+        merged_id = outcome["id"]
+        if outcome["duplicate"] and merged_id not in chosen:
+            raise ServiceError(f"the same text is already saved as #{merged_id}; include it in the merge")
+        if any(member["pinned"] for member in members) and not self.state.memories[merged_id]["pinned"]:
+            self.revise(merged_id, pinned=True, client=client, writer=writer, reason="pin")
+        reason = self.settings["insights"]["merge_reason"].format(id=merged_id)
+        archived = [position for position in chosen if position != merged_id]
+        for position in archived:
+            self.forget(position, client=client, writer=writer, reason=reason)
+        return {"id": merged_id, "merged_from": archived}
+
+    def unmerge(self, memory_id, *, client=None, writer="human"):
+        self.refresh()
+        members = self._merged_into(memory_id)
+        if not members:
+            raise ServiceError(f"{memory_id} is not a merged memory")
+        reason = self.settings["insights"]["unmerge_reason"].format(id=memory_id)
+        for position in members:
+            self.restore(position, client=client, writer=writer, reason=reason)
+        memory = self.state.memories[memory_id]
+        created_by_merge = set(members) <= set(memory["derived_from"])
+        if created_by_merge and memory["status"] == "active":
+            self.forget(memory_id, client=client, writer=writer, reason=reason)
+        return {"id": memory_id, "restored": sorted(members), "archived": created_by_merge}
+
+    def _similar_pairs(self, active):
+        semantic = self.semantic_index()
+        if semantic is None:
+            return [], {"enabled": False, "waiting": 0, "skipped": 0}
+        semantic.embed_pending(budget_seconds=float(self.settings["semantic"]["search_budget_seconds"]))
+        order, scores, skipped = semantic.similarity(active.keys())
+        shared = self._shared_insights()
+        kept = self.kept_suggestions.keys()
+        allowed = scores.copy()
+        keys = {}
+        texts = [read_content(self.state, self.store, position) for position in order]
+        index = {position: row for row, position in enumerate(order)}
+        for row, position in enumerate(order):
+            memory = active[position]
+            for column in range(row, len(order)):
+                other = active[order[column]]
+                together = memory["space"] == other["space"] or (position in shared and order[column] in shared)
+                related = order[column] in memory["derived_from"] or position in other["derived_from"]
+                if row == column or not together or related:
+                    allowed[row, column] = allowed[column, row] = -1.0
+        threshold = float(self.settings["tidy"]["similar_threshold"])
+        for row, column in zip(*(allowed >= threshold).nonzero()):
+            if row < column:
+                key = suggestion_key("similar", texts[row], texts[column])
+                if key in kept:
+                    allowed[row, column] = allowed[column, row] = -1.0
+                else:
+                    keys[row, column] = key
+        pairs = []
+        if len(order) > 1:
+            nearest = allowed.argmax(axis=1)
+            for (row, column), key in keys.items():
+                if nearest[row] == column and nearest[column] == row:
+                    older, newer = sorted(
+                        (active[order[row]], active[order[column]]), key=lambda memory: memory["versions"][-1]["position"]
+                    )
+                    pairs.append(
+                        {
+                            "key": key,
+                            "score": float(allowed[row, column]),
+                            "older": _memory_summary(older, texts[index[older["position"]]]),
+                            "newer": _memory_summary(newer, texts[index[newer["position"]]]),
+                        }
+                    )
+        waiting = sum(1 for item in semantic.pending() if item["kind"] == "memory")
+        return sorted(pairs, key=lambda pair: -pair["score"]), {"enabled": True, "waiting": waiting, "skipped": skipped}
+
+    def suggestions(self):
+        self.refresh()
+        active = {
+            position: memory
+            for position, memory in self._active().items()
+            if read_content(self.state, self.store, position) is not None
+        }
+        kept = self.kept_suggestions.keys()
+        now = entries.now_timestamp()
+        expired = []
+        for position in sorted(active, reverse=True):
+            memory = active[position]
+            item = _memory_summary(memory, read_content(self.state, self.store, position))
+            if memory["valid_to"] is not None and not entries.instant_matches_window(now, None, memory["valid_to"]):
+                key = suggestion_key("expired", item["content"], memory["valid_to"])
+                if key not in kept:
+                    expired.append({"key": key, "item": item})
+        similar, meaning = self._similar_pairs(active)
+        shown = self.settings["tidy"]["show_limit"]
+        return {
+            "similar": similar[:shown],
+            "similar_total": len(similar),
+            "expired": expired,
+            "meaning": meaning,
+            "status": self.status(),
+        }
+
+    def keep_suggestion(self, key):
+        data = self.suggestions()
+        if key not in {entry["key"] for kind in ("similar", "expired") for entry in data[kind]}:
+            raise ServiceError("this suggestion is no longer open")
+        self.kept_suggestions.keep(key)
+        return {"key": key, "kept": True}
+
+    def tidy_exact_duplicates(self):
+        self.refresh()
+        template = self.settings["tidy"]["duplicate_reason"]
+        prefix = template.partition("{id}")[0]
+        returned = {
+            event["target"] for event in self.state.events if event["kind"] == "archive" and (event["reason"] or "").startswith(prefix)
+        }
+        archived = []
+        for group in exact_duplicate_groups(self.store.connection):
+            members = [position for position in group if self._is_active(position)]
+            if len(members) < 2:
+                continue
+            keeper = next((position for position in members if self.state.memories[position]["pinned"]), members[0])
+            for position in members:
+                memory = self.state.memories[position]
+                if position == keeper or memory["pinned"] or position in returned:
+                    continue
+                missing = set(memory["tags"]) - set(self.state.memories[keeper]["tags"])
+                if missing:
+                    self.revise(keeper, tags=sorted({*self.state.memories[keeper]["tags"], *missing}), writer="agent", reason="tags")
+                self.forget(position, client=None, reason=template.format(id=keeper))
+                archived.append(position)
+        return archived
+
+    def get_document(self, document_id):
+        self.refresh()
+        document = self.state.documents.get(document_id)
+        content = read_content(self.state, self.store, document_id) if document is not None else None
+        if content is None:
+            raise ServiceError(f"document {document_id} not found")
+        return {
+            "id": document_id,
+            "title": document["title"],
+            "space": document["space"],
+            "source_uri": document["source_uri"],
+            "status": document["status"],
+            "content": content,
+        }
 
     def about_me(self):
         self.refresh()

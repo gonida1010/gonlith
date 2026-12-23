@@ -488,6 +488,106 @@ def build_server(service, settings):
             return _error(str(error))
         return _result(json.dumps(data, ensure_ascii=False), data)
 
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_insights",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_insights() -> CallToolResult:
+        data = service.insights()
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_related_insights",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_related_insights(topic: str) -> CallToolResult:
+        try:
+            data = service.related_insights(topic)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_start_insights",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_start_insights(topic: str, ids: list[int], space: str, ctx: Context) -> CallToolResult:
+        try:
+            data = service.start_from_insights(topic, ids, space=space, client=_client_name(ctx) or "mcp-app")
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_merge",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_merge(
+        ids: list[int], content: str, ctx: Context, space: str | None = None, tags: list[str] | None = None
+    ) -> CallToolResult:
+        try:
+            data = service.merge(ids, content, space=space, tags=tags, client=_client_name(ctx) or "mcp-app")
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_unmerge",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=False, open_world_hint=False),
+    )
+    async def ui_unmerge(id: int, ctx: Context) -> CallToolResult:
+        try:
+            data = service.unmerge(id, client=_client_name(ctx) or "mcp-app")
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_suggestions",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_suggestions() -> CallToolResult:
+        data = service.suggestions()
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_keep_suggestion",
+        annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_keep_suggestion(key: str) -> CallToolResult:
+        try:
+            data = service.keep_suggestion(key)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
+    @apps.tool(
+        resource_uri=app_uri,
+        visibility=["app"],
+        name="ui_document",
+        annotations=ToolAnnotations(read_only_hint=True, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
+    )
+    async def ui_document(id: int) -> CallToolResult:
+        try:
+            data = service.get_document(id)
+        except ServiceError as error:
+            return _error(str(error))
+        return _result(json.dumps(data, ensure_ascii=False), data)
+
     tasks_ext = GonlithTasksExtension(service.store.connection)
     server = MCPServer(
         name=server_settings["name"],
@@ -662,6 +762,13 @@ def build_server(service, settings):
     )
     async def save_learnings(space: str | None = None) -> str:
         return prompt_settings["save_learnings_template"].format(space=space or service.default_space)
+
+    @server.prompt(
+        name=prompt_settings["save_insights_name"],
+        description=prompt_settings["save_insights_description"],
+    )
+    async def save_insights(space: str | None = None) -> str:
+        return prompt_settings["save_insights_template"].format(space=space or service.default_space)
 
     @server.prompt(
         name=prompt_settings["review_memories_name"],

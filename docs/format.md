@@ -88,7 +88,7 @@
 | `client` | 문자열 또는 `null` | 클라이언트가 밝힌 이름. 검증되지 않음 |
 | `session` | 비어 있지 않은 문자열 | 서버가 발급한 세션 식별자 |
 | `source` | `"conversation"`·`"tool_output"`·`"web"`·`"file"`·`"user_typed"`·`"unknown"` 중 하나 | 쓰는 쪽이 밝힌 값 |
-| `derived_from` | 정수 배열 | 이 항목보다 앞선 `memory` 위치들. 오름차순, 중복 없음 |
+| `derived_from` | 정수 배열 | 이 항목보다 앞선 `memory` 또는 `document` 위치들. 오름차순, 중복 없음 |
 | `tags` | 문자열 배열 | 비어 있지 않은 문자열, 정렬·중복 없음 |
 
 * `origin`은 저장하지 않는다. 재생할 때 `source`에서 계산한다: `tool_output`·`web`·`file`이면 `external`, 그 밖은 `own` (`docs/design.md` §14.2).
@@ -203,4 +203,5 @@ C2SP [tlog-checkpoint](https://c2sp.org/tlog-checkpoint) 노트 본문:
 | `mcp_tasks` | `task_id`, `status`, `status_message`, `result_json`, `created_at`, `updated_at` | `io.modelcontextprotocol/tasks` 비동기 작업 상태 영속 표 (`docs/design.md` §11.1) |
 | `worker_lease`, `jobs` | `role`, `owner_id`, `pid`, `expires_at` / `id`, `kind`, `payload_json`, `status`, `attempts`, `error` | SQLite `BEGIN IMMEDIATE` 기반 만료형 백그라운드 담당 리스(`role = watcher`)·폴더별 동기화 리스(`role = sync:<폴더 id>`)와 영속 작업 큐 (`docs/design.md` §6) |
 | `watch_folders`, `watched_files` | `id`, `path`, `space`, `include_extensions`, `exclude_patterns` / `folder_id`, `file_path`, `raw_hash`, `doc_position`, `mtime_ns` | 감시 폴더 등록과 파일 해시·문서 매핑 파생 표 (`docs/design.md` §8.4) |
+| `tidy_kept` | `key TEXT PRIMARY KEY`, `kept_at` | 정리함에서 "둘 다 두기·그대로 두기"를 고른 제안. 키는 종류와 내용 해시로 만들어 내용이 바뀌면 다시 제안 (`docs/design.md` §10.1) |
 | `semantic.db` (별도 파일): `vectors`, `meta` | `text_hash BLOB PRIMARY KEY`, `tokens`, `data` / `key`, `value` | 의미 검색 벡터. 키는 내용의 SHA-256, `data`는 토큰마다 int8 128개. 모델이 바뀌면 비우고, 백업에 넣지 않음 (`docs/design.md` §9) |

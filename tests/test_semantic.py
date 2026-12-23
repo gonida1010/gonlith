@@ -367,5 +367,14 @@ def test_real_model_end_to_end_through_the_cli(home):
     assert runner.invoke(cli_app, ["semantic", "status"]).output.startswith("on: 4/4")
     for question, answer in (("피해야 하는 음식", "땅콩"), ("부모님 사시는 곳", "Daegu"), ("아내나 남편 직업", "교사")):
         assert answer in runner.invoke(cli_app, ["search", question, "--limit", "1"]).output
+    service = MemoryService(home, load_settings(home), session="real")
+    try:
+        save(service, "배우자는 회사원이다")
+        found = service.suggestions()["similar"]
+        assert [(pair["older"]["content"], pair["newer"]["content"]) for pair in found] == [
+            ("배우자는 초등학교 교사로 일한다", "배우자는 회사원이다")
+        ]
+    finally:
+        service.close()
     assert runner.invoke(cli_app, ["semantic", "off"]).exit_code == 0
     assert runner.invoke(cli_app, ["semantic", "status"]).output.strip() == "off"

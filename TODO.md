@@ -61,8 +61,10 @@
 ## S7 이후
 
 - [x] S7 의미 검색: 모델·결합 방식·리랭커 측정, 선택 설치, 화면·CLI 켜기/끄기, 백그라운드 색인 (`docs/measurements/s7-semantic-search.md`) · KURE-v2, onnxruntime, tokenizers
-- [ ] S8 정리 제안 사람 처리: 중복·충돌·오래됨·미분류
-- [ ] S9 정리 AI 처리자(로컬·연결된 AI)·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기 (V12)
+- [ ] 공개 가상 인물 표본으로 한국어 기억 평가셋 생성·검수, 단어·의미 검색 재비교 (`eval/persona_eval.toml`) · Nemotron-Personas-Korea, Ollama
+- [x] S7b 핵심 모음: 핵심 저장·주제별 보기·공간을 넘는 검색·합치기·새로 시작하기 (`docs/design.md` §7.5)
+- [x] S8 정리 제안 사람 처리: 비슷하거나 어긋나는 짝·기간 지남·완전 중복 자동 정리 (`docs/measurements/s8-tidy.md`)
+- [ ] S9 정리 AI 처리자(로컬·연결된 AI)·미분류 주제 제안·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기 (V12)
 - [ ] S10 공간 공개 범위, 기존 기억 가져오기
 - [ ] S11 진짜 삭제·내보내기
 - [ ] S12 보호 모드 (선택, `docs/protection-mode.md`) · cryptography, webauthn

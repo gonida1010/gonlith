@@ -181,6 +181,7 @@ def _apply(state, store, position, entry):
             return
         target["status"] = "archived"
         target["archived_at"] = position
+        target["archive_reason"] = body["reason"]
         state.archives[position] = body["target"]
         state.events.append(
             {
@@ -203,6 +204,7 @@ def _apply(state, store, position, entry):
             return
         target["status"] = "active"
         target["archived_at"] = None
+        target["archive_reason"] = None
         state.restores[position] = body["target"]
         state.events.append(
             {
