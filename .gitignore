@@ -59,6 +59,7 @@ node_modules/
 *.safetensors
 *.gguf
 *.onnx
+!src/gonlith/models/**/graph.onnx
 fastembed_cache/
 .gonlith/
 eval/.cache/

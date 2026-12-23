@@ -1,0 +1,114 @@
+# S7 의미 검색 측정에 쓰는 임베딩·리랭커 모델 목록: 출처·고정 커밋·받을 파일·라이선스·실행 방식·질의/문서 머리말 (받은 파일은 eval/.cache/에만 두고 재배포하지 않음, docs/design.md §9)
+cache_dir = "eval/.cache/models"
+lock_file = "eval/models.lock.json"
+base_url = "https://huggingface.co/{id}/resolve/{revision}/{path}"
+
+[[model]]
+id = "minishlab/blink-multilingual-64M-int8"
+name = "blink-64m-int8"
+revision = "6221f95907a4522e78e9e7663ec65bf86edcffa7"
+files = ["config.json", "model.safetensors", "tokenizer.json", "README.md"]
+license = "MIT"
+updated = "2026-12-08"
+role = "embedding"
+backend = "model2vec"
+query_prefix = ""
+document_prefix = ""
+
+[[model]]
+id = "ibm-granite/granite-embedding-97m-multilingual-r2"
+name = "granite-97m-int8"
+revision = "d0638e6c9b1f30388df3fd3187951b547c422883"
+files = ["config.json", "onnx/model_quint8_avx2.onnx", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "README.md"]
+license = "Apache-2.0"
+updated = "2026-12-02"
+role = "embedding"
+backend = "onnx"
+model_file = "onnx/model_quint8_avx2.onnx"
+pooling = "cls"
+query_prefix = ""
+document_prefix = ""
+
+[[model]]
+id = "nlpai-lab/KURE-v2"
+name = "kure-v2"
+revision = "ff13f397c01e74eb5eb849b41ebd52c275fcb7c5"
+files = ["1_Dense/config.json", "1_Dense/model.safetensors", "2_Dense/config.json", "2_Dense/model.safetensors", "3_Dense/config.json", "3_Dense/model.safetensors", "config.json", "config_sentence_transformers.json", "model.safetensors", "modules.json", "sentence_bert_config.json", "tokenizer.json", "tokenizer_config.json", "README.md"]
+license = "Apache-2.0"
+updated = "2026-11-16"
+role = "late_interaction"
+backend = "pylate"
+query_prefix = ""
+document_prefix = ""
+
+[[model]]
+id = "nlpai-lab/KURE-v2"
+name = "kure-v2-int8"
+revision = "ff13f397c01e74eb5eb849b41ebd52c275fcb7c5"
+files = []
+license = "Apache-2.0"
+updated = "2026-11-16"
+role = "late_interaction"
+backend = "gonlith"
+query_prefix = ""
+document_prefix = ""
+
+[[model]]
+id = "onnx-community/embeddinggemma-2-ONNX"
+name = "embeddinggemma-2-int8"
+revision = "daa72c51243991dfcaf9f9137d2c573d8f7790c0"
+files = ["config.json", "onnx/model_quantized.onnx", "onnx/model_quantized.onnx_data", "tokenizer.json", "tokenizer_config.json", "README.md"]
+license = "Apache-2.0"
+updated = "2026-10-06"
+role = "embedding"
+backend = "onnx"
+model_file = "onnx/model_quantized.onnx"
+pooling = "sentence_embedding"
+query_prefix = "task: search result | query: "
+document_prefix = "title: none | text: "
+
+[[model]]
+id = "onnx-community/Qwen3-Embedding-0.6B-ONNX"
+name = "qwen3-embedding-0.6b-int8"
+revision = "c25a394dd583836952667c12f008335071b3f43d"
+files = ["config.json", "onnx/model_int8.onnx", "tokenizer.json", "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json", "vocab.json", "merges.txt", "README.md"]
+license = "Apache-2.0 (upstream Qwen/Qwen3-Embedding-0.6B; unstated on the ONNX card)"
+updated = "2026-04-03"
+role = "embedding"
+backend = "onnx"
+model_file = "onnx/model_int8.onnx"
+pooling = "last_token"
+query_prefix = "Instruct: Given a web search query, retrieve relevant passages that answer the query\nQuery:"
+document_prefix = ""
+
+[[model]]
+id = "nlpai-lab/KURE-v3"
+name = "kure-v3"
+revision = "5b0494e801cd5cc21234012df1b83cfdb42b2065"
+files = ["1_Pooling/config.json", "config.json", "config_sentence_transformers.json", "model.safetensors", "modules.json", "sentence_bert_config.json", "tokenizer.json", "tokenizer_config.json", "LICENSE", "NOTICE", "README.md"]
+license = "Apache-2.0"
+updated = "2026-11-16"
+role = "embedding"
+backend = "sentence_transformers"
+query_prefix = "query: "
+document_prefix = "passage: "
+
+[[model]]
+id = "nlpai-lab/KURE-Reranker-nano"
+name = "kure-reranker-nano"
+revision = "ad02a90a6bb00811bc9bfe9fdf2f0fdb7f89ad64"
+files = ["config.json", "model.safetensors", "added_tokens.json", "special_tokens_map.json", "tokenizer.json", "tokenizer_config.json", "vocab.txt", "README.md"]
+license = "Apache-2.0"
+updated = "2026-11-16"
+role = "reranker"
+backend = "cross_encoder"
+
+[[model]]
+id = "Qwen/Qwen3-Reranker-0.6B"
+name = "qwen3-reranker-0.6b"
+revision = "e61197ed45024b0ed8a2d74b80b4d909f1255473"
+files = ["1_LogitScore/config.json", "chat_template.jinja", "config.json", "config_sentence_transformers.json", "generation_config.json", "merges.txt", "model.safetensors", "modules.json", "sentence_bert_config.json", "tokenizer.json", "tokenizer_config.json", "vocab.json", "README.md"]
+license = "Apache-2.0"
+updated = "2026-04-16"
+role = "reranker"
+backend = "cross_encoder"

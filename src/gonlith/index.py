@@ -305,6 +305,16 @@ class SearchIndex:
             for row in rows
         ]
 
+    def chunk_stamp(self):
+        return tuple(self.connection.execute("SELECT COUNT(*), MAX(chunk_id) FROM doc_chunks").fetchone())
+
+    def all_chunks(self):
+        rows = self.connection.execute(
+            "SELECT chunk_id, doc_position, chunk_index, space, heading_path, text FROM doc_chunks ORDER BY chunk_id"
+        )
+        names = ("chunk_id", "doc_position", "chunk_index", "space", "heading_path", "text")
+        return [dict(zip(names, row)) for row in rows]
+
     def document_chunk_count(self, doc_position):
         row = self.connection.execute("SELECT COUNT(*) FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchone()
         return int(row[0]) if row else 0

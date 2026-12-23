@@ -60,6 +60,20 @@ max_output_chars = 50000
 bm25_weights = [1.0, 1.5, 0.5]
 pinned_boost = 1.5
 
+[semantic]
+model = "kure-v2"
+models_dir = "models"
+database_file = "semantic.db"
+base_url = "https://huggingface.co/{id}/resolve/{revision}/{path}"
+download_timeout_seconds = 60.0
+threads = 4
+window_tokens = 1024
+embed_batch_chars = 4000
+scan_block_tokens = 4096
+search_budget_seconds = 0.5
+pinned_margin = 0.018
+idle_unload_seconds = 600.0
+
 [web]
 host = "127.0.0.1"
 port = 8765

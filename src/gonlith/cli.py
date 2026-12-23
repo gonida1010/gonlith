@@ -15,6 +15,8 @@ from gonlith.verify import replay, verify_with_checkpoint
 app = typer.Typer(add_completion=False)
 watch_app = typer.Typer(help="Manage watched folders and run background sync.", add_completion=False)
 app.add_typer(watch_app, name="watch")
+semantic_app = typer.Typer(help="Turn search by meaning on or off (local model, optional).", add_completion=False)
+app.add_typer(semantic_app, name="semantic")
 
 
 def _open_store():
@@ -375,6 +377,59 @@ def watch_run():
 
     home = data_home()
     BackgroundWorker(home, load_settings(home), default_space=os.environ.get(SPACE_ENV)).run()
+
+
+def _semantic_service():
+    from gonlith.service import MemoryService
+
+    home = data_home()
+    return MemoryService(home, load_settings(home), session=uuid.uuid4().hex, default_space=os.environ.get(SPACE_ENV))
+
+
+@semantic_app.command("on")
+def semantic_on():
+    """Download the model once and index everything already stored."""
+    from gonlith.semantic import SemanticError, download_bytes, install_model
+
+    home = data_home()
+    settings = load_settings(home)
+    try:
+        with typer.progressbar(length=download_bytes(settings), label="Downloading model") as bar:
+            install_model(home, settings, lambda done, _total: bar.update(done - bar.pos))
+    except SemanticError as error:
+        typer.echo(f"error: {error}", err=True)
+        raise typer.Exit(1) from error
+    typer.echo("Indexing stored memories and documents...")
+    service = _semantic_service()
+    try:
+        typer.echo(f"semantic search is on ({service.embed_pending()} text(s) indexed now)")
+    finally:
+        service.close()
+
+
+@semantic_app.command("off")
+def semantic_off():
+    """Remove the model and its index. Memories and documents are not touched."""
+    from gonlith.semantic import remove_model
+
+    home = data_home()
+    remove_model(home, load_settings(home))
+    typer.echo("semantic search is off; keyword search is used")
+
+
+@semantic_app.command("status")
+def semantic_status(as_json: bool = typer.Option(False, "--json", help="Print status as JSON.")):
+    """Show whether search by meaning is on and how much is indexed."""
+    service = _semantic_service()
+    try:
+        status = service.semantic_status()
+    finally:
+        service.close()
+    if as_json:
+        json.dump(status, sys.stdout, ensure_ascii=False, indent=2)
+        sys.stdout.write("\n")
+    else:
+        typer.echo(f"on: {status['indexed']}/{status['total']} text(s) indexed" if status["enabled"] else "off")
 
 
 @app.command()

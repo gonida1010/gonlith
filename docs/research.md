@@ -248,6 +248,8 @@ Zep/Graphiti ([2501.13956](https://arxiv.org/abs/2501.13956)): 간선마다 유�
 | 경량 리랭커 | `nlpai-lab/KURE-Reranker` (base/nano), `Qwen/Qwen3-Reranker-0.6B` | 1단계 RRF 하이브리드 상위 후보 재순위화 비교 대상 |
 | 임베디드 벡터 저장소 | `sqlite-vec` vs `alibaba/zvec` (2026-02 공개, v0.7.0 2026-08, Proxima 기반 인프로세스 벡터 DB) vs 메모리 전수 비교 | 별도 서버 없는 로컬 임베디드 실행, 설치 크기·macOS arm64·cp314 휠·지연 실측 비교 |
 
+**결과 (2026-12-23):** KURE-v2를 골랐다. 측정 때 `granite-embedding-97m-multilingual-r2`(2026-12-02), `embeddinggemma-2`(2026-09 공개, Apache-2.0), `blink-multilingual-64M`(2026-12-08)을 후보에 더했다. 수치는 [`docs/measurements/s7-semantic-search.md`](measurements/s7-semantic-search.md).
+
 ## 12. 클라이언트별 MCP 설정·호환 조사 (V4·V14, 2026-12-04)
 
 각 공식 문서 및 2026 생태계 자료에서 확인해 [`src/gonlith/clients.toml`](../src/gonlith/clients.toml)에 외부화했다 (`확인`).

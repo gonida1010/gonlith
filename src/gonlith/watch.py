@@ -10,6 +10,7 @@ import time
 import uuid
 
 from gonlith import entries
+from gonlith.config import semantic_installed
 from gonlith.ingest import sha256_hex
 from gonlith.mirror import is_inside_mirror
 from gonlith.service import MemoryService, ServiceError
@@ -689,6 +690,7 @@ class BackgroundWorker:
                     self.home, self.settings, session=self.owner_id, default_space=self.default_space
                 )
                 try:
+                    self._embed(service, keep_alive)
                     self._serve_folders(WatchManager(service), keep_alive)
                 finally:
                     service.close()
@@ -700,7 +702,19 @@ class BackgroundWorker:
 
     def _has_work(self, connection):
         pending = connection.execute("SELECT 1 FROM jobs WHERE status = 'pending' LIMIT 1").fetchone()
-        return pending is not None or bool(self._available_paths(connection))
+        return pending is not None or bool(self._available_paths(connection)) or self._semantic_backlog(connection)
+
+    def _semantic_backlog(self, connection):
+        if not semantic_installed(self.home, self.settings):
+            return False
+        from gonlith.semantic import backlog
+
+        row = connection.execute("SELECT value FROM index_meta WHERE key = 'root'").fetchone()
+        return row is not None and backlog(self.home, self.settings, row[0])
+
+    def _embed(self, service, keep_alive):
+        if self._semantic_backlog(service.store.connection):
+            service.embed_pending(keep_alive=keep_alive)
 
     def _backup_if_due(self, connection):
         if time.monotonic() < self._backup_retry_at or not backup_due(self.home, connection, self.settings):
@@ -735,6 +749,7 @@ class BackgroundWorker:
             if changes or catch_up:
                 manager.sync_all(full=False, keep_alive=keep_alive)
             catch_up = catch_up and bool(changes)
+            self._embed(manager.service, keep_alive)
             self._backup_if_due(manager.connection)
             if self._available_paths(manager.connection) != paths:
                 return

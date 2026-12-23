@@ -30,8 +30,8 @@
 | `setup.backup_suffix` | `.gonlith.bak` | 클라이언트 설정 파일 수정 전 백업 파일 접미사 (`docs/design.md` §11.4) | — |
 | `src/gonlith/clients.toml` | 클라이언트 6종 경로·형식·호환표 | 자주 바뀌는 클라이언트별 설정 경로·로컬/외부 구분을 코드가 아닌 데이터 파일에 외부화 (`docs/design.md` §11.4, 확인일 2026-12-04) | 클라이언트 업데이트 시 |
 | `ingest.blobs_dir` | `blobs` | 업로드·수집 원본 파일의 내용 해시(`raw_hash`) 사본 저장 폴더 (`docs/design.md` §8.2) | — |
-| `ingest.chunk_max_chars` | `1200` | 문서 조각 최대 글자 수 (제목·문단 경계 분할 기준, S5 A/B 측정) | S7 임베딩 입력 한도와 함께 재측정 |
-| `ingest.chunk_overlap_chars` | `150` | 인접 문서 조각 겹침 글자 수 | S7 재측정 |
+| `ingest.chunk_max_chars` | `1200` | 문서 조각 최대 글자 수 (제목·문단 경계 분할 기준, S5 A/B 측정) | 실제 한국어 PDF 측정 (V11) |
+| `ingest.chunk_overlap_chars` | `150` | 인접 문서 조각 겹침 글자 수 | 실제 한국어 PDF 측정 (V11) |
 | `ingest.contextual_headers` | `true` | Contextual Chunking(`[문서 제목 > 상위 헤딩 경로]` 머리말 자동 결합, `docs/design.md` §8.2) | S5 A/B 측정으로 검증 |
 | `ingest.pdf_min_chars_per_page` | `40` | PDF 페이지당 평균 추출 글자 수 임계값. 미만이면 스캔·복잡 표 PDF로 자동 분류해 `docling` 재추출 제안 (`docs/design.md` §8.2) | V11 PDF 묶음 측정 |
 | `ingest.web_max_bytes` | `5242880` | 웹 수집 본문 최대 크기 (5 MiB, `docs/design.md` §8.3) | — |
@@ -44,12 +44,23 @@
 | `voice.language` | `ko` | 로컬 음성 인식 기본 언어 코드 | — |
 | `voice.keep_original_audio` | `false` | 원본 음성 파일 기본 미보관 (`docs/design.md` §8.5: 용량·타인 음성 보호, 사용자가 고를 때만 보관) | — |
 | `voice.consent_notice` | 녹음 동의 안내 문구 | 타인 녹음 파일 가져오기 시 화면·CLI에 표시하는 동의 안내 (`docs/design.md` §8.5) | — |
-| `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | S7 임베딩과 비교 |
-| `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 긴 응답은 `max_output_chars`가 막음 | S7 재측정 |
+| `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | 의미 검색을 끈 경우의 기본값 |
+| `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 의미 검색에서도 R@10이 R@5보다 0.01~0.11 높아 유지. 긴 응답은 `max_output_chars`가 막음 | — |
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |
 | `search.max_output_chars` | `50000` | Claude Code는 텍스트 결과가 5만 자를 넘으면 대화 대신 파일로 뺀다 ([MCP 출력 제한](https://code.claude.com/docs/en/mcp-servers), 2026-11-21 확인) | 다른 클라이언트 제한 확인 시 (V4) |
 | `search.bm25_weights` | `[1.0, 1.5, 0.5]` | FTS5 BM25F 컬럼 가중치(`content`, `tags`, `category`). 명시 태그는 본문보다 높게, 분류는 보조 가중치로 시작 (`docs/design.md` §9) | S2·S7 평가셋 측정으로 조정 |
-| `search.pinned_boost` | `1.5` | 중요(`pinned`) 기억의 검색 점수 승수 (`docs/design.md` §7.2, §9) | S7 측정으로 조정 |
+| `search.pinned_boost` | `1.5` | 단어 검색에서 중요(`pinned`) 기억의 점수 승수 (`docs/design.md` §7.2, §9) | 정리 단계(S8) 이후 |
+| `semantic.model` | `kure-v2` | 의미 검색 모델 자산 이름 (`src/gonlith/models/`). 후보 6종 중 선택 (`docs/measurements/s7-semantic-search.md` §2) | 새 한국어 모델 공개 시 |
+| `semantic.models_dir`, `semantic.database_file` | `models`, `semantic.db` | 데이터 폴더 안의 모델 폴더와 벡터 파일. 둘 다 지워도 다시 만들 수 있음 (`docs/design.md` §9) | — |
+| `semantic.base_url` | Hugging Face 고정 커밋 주소 | 모델 카드의 공식 배포처. 받은 파일은 `recipe.json`의 SHA-256과 대조 | — |
+| `semantic.download_timeout_seconds` | `60.0` | 응답이 멈춘 연결을 끊는 시간. 전체 내려받기 시간 제한이 아님. 판단값 | 느린 회선 보고 시 |
+| `semantic.threads` | `4` | 일반 노트북의 고성능 코어 수에 맞춘 판단값. 측정에서 4스레드와 8스레드의 질의 시간은 15.2 ms와 14.1 ms | 저사양 기기 측정 |
+| `semantic.window_tokens` | `1024` | 한 번에 인코딩하는 토큰 수. 긴 글은 창으로 나눠 모두 색인. LongMemEval-ko nDCG 0.649로 나누지 않은 측정(0.645)과 같은 수준 | — |
+| `semantic.embed_batch_chars` | `4000` | 색인 한 묶음의 글자 수. 묶음마다 저장하고 리스를 갱신함. 판단값 | 저사양 기기 측정 |
+| `semantic.scan_block_tokens` | `4096` | 검색할 때 한 번에 비교하는 토큰 수. 65,536보다 약 30% 빠름 (`docs/measurements/s7-semantic-search.md` §5) | — |
+| `semantic.search_budget_seconds` | `0.5` | 검색 중 새 항목을 색인하는 데 쓰는 시간. 짧은 기억 약 100개 분량. 판단값 | 저사양 기기 측정 |
+| `semantic.pinned_margin` | `0.018` | 중요 기억에 더하는 점수. 의미 평가셋 상위 5개에서 이웃한 순위의 점수 차 중앙값 | 정리 단계(S8) 이후 |
+| `semantic.idle_unload_seconds` | `600.0` | 이 시간 동안 쓰지 않으면 모델을 메모리에서 내림. 다시 올리는 데 약 0.15초. 판단값 | — |
 | `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
 | `web.port` | `8765` | 관리 화면 기본 포트 (충돌 시 CLI `--port` 또는 설정 변경) | — |
 | `web.default_locale` | `ko` | 관리 화면 기본 언어 (`ko`·`en`, 문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |

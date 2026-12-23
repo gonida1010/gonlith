@@ -1,0 +1,2308 @@
+{
+ "id": "nlpai-lab/KURE-v2",
+ "revision": "ff13f397c01e74eb5eb849b41ebd52c275fcb7c5",
+ "license": "Apache-2.0",
+ "expansion_token": "<mask>",
+ "files": [
+  {
+   "path": "tokenizer.json",
+   "sha256": "46005ff7d723e929ecfb6752dd06129d5eedefa23b54051c73e9263fee0dca19",
+   "size": 1087863
+  },
+  {
+   "path": "config_sentence_transformers.json",
+   "sha256": "0b7a4739bce11ef90a647f16e9d71e0e5a2c1465854d0a35cb2412a651e59868",
+   "size": 760
+  },
+  {
+   "path": "1_Dense/model.safetensors",
+   "sha256": "5dec1ca097a657771e445cadcab3b85f9d82679e60e6455a704ef5a70bc36387",
+   "size": 4718792
+  },
+  {
+   "path": "2_Dense/model.safetensors",
+   "sha256": "4582295a4b3d6cc66a992889c2d66987bc7d30aced65882af15c3521d4a42ee1",
+   "size": 4718792
+  },
+  {
+   "path": "3_Dense/model.safetensors",
+   "sha256": "d3b76be65ee8a7fbe57840590600fa7ebfeec1367686d81c933863894ba8d748",
+   "size": 196712
+  },
+  {
+   "path": "model.safetensors",
+   "sha256": "04b9098271e5613293cd4123c25e566a58d100a8a73b4ce2bd6d6035083b3eb0",
+   "size": 297479520
+  }
+ ],
+ "graph_sha256": "6ffb63ab2bde55e3eadf81f9bee53ed5d1dee7b7634e96566c89b45be904caa4",
+ "weights_bytes": 154636288,
+ "weights": [
+  {
+   "file": "model.safetensors",
+   "tensor": "embeddings.norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 0,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 4096,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 8192,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 12288,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 16384,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 20480,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 24576,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 28672,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 32768,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 36864,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 40960,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 45056,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 49152,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 53248,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 57344,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 61440,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 65536,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 69632,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 73728,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 77824,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 81920,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 86016,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 90112,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 94208,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 98304,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 102400,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 106496,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 110592,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 114688,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 118784,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 122880,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 126976,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 131072,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 135168,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 139264,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 143360,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 147456,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 151552,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 155648,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 159744,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 163840,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 167936,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.attn_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 172032,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.mlp_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 176128,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "final_norm.weight",
+   "transpose": false,
+   "kind": "float32",
+   "offset": 180224,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "embeddings.tok_embeddings.weight",
+   "transpose": false,
+   "kind": "uint8",
+   "scale": 0.001072303974069655,
+   "zero_point": 128,
+   "offset": 184320,
+   "bytes": 38401536
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 38588416,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 38600704,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 38604800,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 40374272,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 40378368,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 40968192,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 40980480,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 40984576,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 42754048,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.0.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 42758144,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 43642880,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 43655168,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 43659264,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 45428736,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 45432832,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 46022656,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 46034944,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 46039040,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 47808512,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.1.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 47812608,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 48697344,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 48709632,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 48713728,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 50483200,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 50487296,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 51077120,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 51089408,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 51093504,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 52862976,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.2.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 52867072,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 53751808,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 53764096,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 53768192,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 55537664,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 55541760,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 56131584,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 56143872,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 56147968,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 57917440,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.3.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 57921536,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 58806272,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 58818560,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 58822656,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 60592128,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 60596224,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 61186048,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 61198336,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 61202432,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 62971904,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.4.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 62976000,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 63860736,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 63873024,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 63877120,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 65646592,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 65650688,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 66240512,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 66252800,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 66256896,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 68026368,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.5.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 68030464,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 68915200,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 68927488,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 68931584,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 70701056,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 70705152,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 71294976,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 71307264,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 71311360,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 73080832,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.6.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 73084928,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 73969664,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 73981952,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 73986048,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 75755520,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 75759616,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 76349440,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 76361728,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 76365824,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 78135296,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.7.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 78139392,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 79024128,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 79036416,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 79040512,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 80809984,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 80814080,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 81403904,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 81416192,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 81420288,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 83189760,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.8.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 83193856,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 84078592,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 84090880,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 84094976,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 85864448,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 85868544,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 86458368,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 86470656,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 86474752,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 88244224,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.9.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 88248320,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 89133056,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 89145344,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 89149440,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 90918912,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 90923008,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 91512832,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 91525120,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 91529216,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 93298688,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.10.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 93302784,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 94187520,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 94199808,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 94203904,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 95973376,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 95977472,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 96567296,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 96579584,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 96583680,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 98353152,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.11.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 98357248,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 99241984,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 99254272,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 99258368,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 101027840,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 101031936,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 101621760,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 101634048,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 101638144,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 103407616,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.12.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 103411712,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 104296448,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 104308736,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 104312832,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 106082304,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 106086400,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 106676224,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 106688512,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 106692608,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 108462080,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.13.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 108466176,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 109350912,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 109363200,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 109367296,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 111136768,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 111140864,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 111730688,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 111742976,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 111747072,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 113516544,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.14.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 113520640,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 114405376,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 114417664,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 114421760,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 116191232,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 116195328,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 116785152,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 116797440,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 116801536,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 118571008,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.15.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 118575104,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 119459840,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 119472128,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 119476224,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 121245696,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 121249792,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 121839616,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 121851904,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 121856000,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 123625472,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.16.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 123629568,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 124514304,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 124526592,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 124530688,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 126300160,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 126304256,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 126894080,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 126906368,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 126910464,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 128679936,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.17.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 128684032,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 129568768,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 129581056,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 129585152,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 131354624,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 131358720,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 131948544,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 131960832,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 131964928,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 133734400,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.18.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 133738496,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 134623232,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 134635520,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 134639616,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 136409088,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 136413184,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 137003008,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 137015296,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 137019392,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 138788864,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.19.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 138792960,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 139677696,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 139689984,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 139694080,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 141463552,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 141467648,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 142057472,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 142069760,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 142073856,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 143843328,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.20.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 143847424,
+   "bytes": 884736
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 144732160,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 144744448,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.attn.Wqkv.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 144748544,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 146518016,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.attn.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 146522112,
+   "bytes": 589824
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 147111936,
+   "bytes": 9216
+  },
+  {
+   "kind": "zeros",
+   "offset": 147124224,
+   "bytes": 2304
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.mlp.Wi.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 147128320,
+   "bytes": 1769472
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 148897792,
+   "bytes": 3072
+  },
+  {
+   "file": "model.safetensors",
+   "tensor": "layers.21.mlp.Wo.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 148901888,
+   "bytes": 884736
+  },
+  {
+   "file": "1_Dense/model.safetensors",
+   "tensor": "linear.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 149786624,
+   "bytes": 6144
+  },
+  {
+   "kind": "zeros",
+   "offset": 149794816,
+   "bytes": 1536
+  },
+  {
+   "file": "1_Dense/model.safetensors",
+   "tensor": "linear.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 149798912,
+   "bytes": 1179648
+  },
+  {
+   "file": "1_Dense/model.safetensors",
+   "tensor": "residual.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 150978560,
+   "bytes": 6144
+  },
+  {
+   "kind": "zeros",
+   "offset": 150986752,
+   "bytes": 1536
+  },
+  {
+   "file": "1_Dense/model.safetensors",
+   "tensor": "residual.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 150990848,
+   "bytes": 1179648
+  },
+  {
+   "file": "2_Dense/model.safetensors",
+   "tensor": "linear.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 152170496,
+   "bytes": 3072
+  },
+  {
+   "file": "2_Dense/model.safetensors",
+   "tensor": "linear.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 152174592,
+   "bytes": 1179648
+  },
+  {
+   "file": "2_Dense/model.safetensors",
+   "tensor": "residual.weight",
+   "transpose": true,
+   "kind": "int8_scale",
+   "axis": 0,
+   "offset": 153354240,
+   "bytes": 3072
+  },
+  {
+   "file": "2_Dense/model.safetensors",
+   "tensor": "residual.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 153358336,
+   "bytes": 1179648
+  },
+  {
+   "file": "3_Dense/model.safetensors",
+   "tensor": "linear.weight",
+   "transpose": true,
+   "kind": "int8",
+   "axis": 0,
+   "offset": 154537984,
+   "bytes": 98304
+  }
+ ],
+ "weights_sha256": "0116e875cfb8b857466eb87d32c50f27586cbdedbdac9779047154db316c9a01"
+}

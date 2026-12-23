@@ -60,7 +60,7 @@
 
 ## S7 이후
 
-- [ ] S7 한국어·하이브리드(RRF)·리랭커 검색 측정, 임베딩·벡터 백엔드 선택 (D6) · fastembed, model2vec, KURE-v2/v3, Qwen3-Embedding/Reranker-0.6B, sqlite-vec, zvec
+- [x] S7 의미 검색: 모델·결합 방식·리랭커 측정, 선택 설치, 화면·CLI 켜기/끄기, 백그라운드 색인 (`docs/measurements/s7-semantic-search.md`) · KURE-v2, onnxruntime, tokenizers
 - [ ] S8 정리 제안 사람 처리: 중복·충돌·오래됨·미분류
 - [ ] S9 정리 AI 처리자(로컬·연결된 AI)·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기 (V12)
 - [ ] S10 공간 공개 범위, 기존 기억 가져오기
@@ -75,3 +75,4 @@
 - [x] 결정 D4 첫 릴리스 범위 답변 (`docs/decisions.md`)
 - [x] 결정 D12 음성 수집 첫 릴리스 포함 여부 (`docs/decisions.md`)
 - [x] 결정 D13 S3 localhost+MCP Apps 공용 설계 및 D14 S7 한국어 검색 후보군 포함 답변 (`docs/decisions.md`)
+- [ ] 결정 D6 평가셋 공개, D15 리랭커 선택 기능 답변 (`docs/decisions.md`)

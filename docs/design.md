@@ -262,11 +262,14 @@
   * R@5 0.942로, FTS5 trigram 0.575·기본 단어 분할 0.583 대비 크게 높다.
   * kiwi 형태소(0.958)는 선택 설치(`gonlith[korean]`)로 둔다. 이득은 질의 1개인데 설치가 126 MB 늘고 첫 로딩이 0.8초 걸린다.
   * 남은 오답은 동의어·한영 교차라 2단계에서 다룬다.
-* **2단계 (선택, 켜면 내려받음):** 임베딩 벡터와 1단계 점수를 RRF(Reciprocal Rank Fusion)로 결합하고, 선택적 경량 리랭커를 비교 측정한다 (확정, `docs/decisions.md` D14; `docs/research.md` §11.3).
-  * 실행·후보 모델: ONNX 경량 계열(`fastembed`·`model2vec`)과 2026 한국어·다국어 경량 후보(`nlpai-lab/KURE-v2` 154M Late-Interaction, `KURE-v3`, `Qwen3-Embedding-0.6B` MRL/ONNX) 및 선택적 경량 리랭커(`KURE-Reranker-nano`, `Qwen3-Reranker-0.6B`)를 Python 3.14 호환성 확인 후 실측한다.
-  * 저장: `sqlite-vec` vs `alibaba/zvec`(인프로세스 벡터 DB) vs 메모리 내 전수 비교를 설치 크기·지연·정확도로 실측해 정한다.
-  * 모델: 설정 파일로 고르며, 한국어 성능을 측정해 기본값을 정한다.
-* **순위 보정:** `pinned`는 올리고, 오래된 것·보관된 것은 내리며, S7 이후 최근성·조회 빈도 보정(reconsolidation)을 측정 후 반영한다. 보정 가중치는 설정값이며 측정으로 정한다.
+* **2단계 (선택, 켜면 내려받음): KURE-v2 int8 의미 검색** (확인, `docs/measurements/s7-semantic-search.md`):
+  * **순위:** 켜져 있으면 의미 검색이 기억·노트·문서 조각의 순위를 모두 정한다. 1단계와 섞지 않는다. RRF로 섞으면 nDCG가 평균 0.882 → 0.835로 떨어졌다.
+  * **색인 전 항목:** 아직 벡터가 없는 항목은 1단계로 찾아 결과에 끼워 넣는다. 검색할 때 정해진 시간(`semantic.search_budget_seconds`) 안에서 새 항목부터 색인하고, 나머지는 백그라운드 담당(§6)이 처리한다.
+  * **설치:** 공식 모델 파일을 고정 커밋에서 받아 SHA-256을 확인하고 이 컴퓨터에서 int8로 변환한 뒤, 변환 결과의 SHA-256도 확인한다. 패키지에는 가중치 없는 그래프와 변환 규칙(`src/gonlith/models/kure-v2/`)만 넣는다. torch가 필요 없다.
+  * **저장:** 벡터는 `semantic.db`에 내용의 SHA-256을 키로 둔다. 저장소에서 언제든 다시 만들 수 있고 백업에 넣지 않는다. 휴지통으로 간 항목의 벡터는 다음 백그라운드 색인 때 지운다.
+  * **켜고 끄기:** 관리 화면 "연결" 탭의 "뜻으로 찾기" 카드 또는 `gonlith semantic on|off|status`. 끄면 모델과 벡터만 지운다.
+  * **한계:** 답이 없는 질문에도 결과가 나온다. 리랭커가 이를 줄이지만 문단 20개에 약 0.7초가 더 걸려 넣지 않았다 (`docs/decisions.md` D15).
+* **순위 보정:** `pinned`는 올리고(의미 검색에서는 점수가 거의 같은 결과 사이에서만), 오래된 것·보관된 것은 내리며, 이후 최근성·조회 빈도 보정(reconsolidation)을 측정 후 반영한다. 보정 가중치는 설정값이며 측정으로 정한다.
 * **시점 검색:** `as_of` — 그 시점에 유효했던 기억만 찾는다(`valid_from`·`valid_to` 기준, S2부터 지원).
 * **평가셋:** 회사 데이터 없이 직접 만든 한국어·영어 기억 질의 + 공개 문서 질의. 표본은 시드를 고정한다.
 
@@ -493,7 +496,7 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | 웹 본문 | `trafilatura` (Apache-2.0) | 2.3.1 (2026-10-06) | — |
 | 폴더 감시 | `watchfiles` (MIT) | 1.3.0 (2026-09-21) | — |
 | 한국어 | `kiwipiepy` | 0.24.1 | 측정 후 |
-| 벡터 (선택) | `sqlite-vec` / `fastembed` / `model2vec` | 0.1.9 / 0.9.1 / 0.10.0 | 측정 후 |
+| 의미 검색 (선택) | `onnxruntime` + `tokenizers` + KURE-v2, 벡터는 `sqlite3` 저장·`numpy` 전수 비교 | 1.32.0 / 0.23.3 (<1) / 2026-11-16 | `onnxruntime`·`numpy`는 `markitdown`이 이미 설치. `fastembed` 0.10.0은 KURE-v2를 지원하지 않고, `sqlite-vec`는 질의당 벡터 64개라 약 20배 느림. `tokenizers` 1.0은 2026-12-15에 나온 큰 개편이라 0.x 유지 |
 | 로컬 AI 호출 | OpenAI 호환 HTTP를 직접 호출 | — | 범용 LLM 묶음 라이브러리는 쓰지 않음. LiteLLM 1.107.0 시작 훅 공격 이력 (`docs/research.md` §6). 호출은 요청 1종이라 직접 구현이 작다 |
 
 * **쓰지 않는 것:**
@@ -518,7 +521,7 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | S5 | 문서 수집 1차 (완료): 끌어다 놓기·`add`·`ingest`(MCP Tasks)·Contextual Chunking·스캔 PDF 감지(`docling`), md/txt/pdf/docx/웹, 조각·검색 | 형식별 수집 100%, 맥락 머리말 R@5 0.083→1.000, 콜드 기동 p50 315 ms (`docs/measurements/s5-document-ingest.md`) |
 | S5b | 음성·대본 수집 (대본·대화 내보내기·ASR 어댑터 완료; 선택 음성 CER 실측은 데이터 내려받기 확인 후, §8.5) | 대본·ChatGPT/Claude 내보내기·원본 미보관 회귀 100% (`docs/measurements/s5-document-ingest.md` §4); 한국어 CER은 FLEURS·MagicHub 내려받기 후 측정 |
 | S6 | 감시 폴더·재수집, SQLite 리스 백그라운드 담당·`jobs` 큐·`VACUUM INTO` 자동 백업 (완료) | 추가·수정·삭제 반영 100%(`watchfiles` p50 131.9 ms), 자료 유실 경로 회귀 시험·변이 18/18, 자동 실행 콜드 기동 +32 ms, `VACUUM INTO`+`replay` 검증 p50 13.7 ms (`docs/measurements/s6-watch-backup.md`) |
-| S7 | 한국어·하이브리드(RRF)·리랭커 검색 측정, 임베딩·벡터 백엔드 선택 (D14: `KURE-v2/v3`·`Qwen3-0.6B`·`fastembed`·`model2vec`·`sqlite-vec`·`zvec`) | 평가셋 Recall@5·nDCG@10 (S2 기준선 대비), 설치 크기·지연 |
+| S7 | 의미 검색 (완료): 후보 6종·리랭커 2종·결합 방식 측정, KURE-v2 int8 선택 설치, 화면·CLI 켜기/끄기, 백그라운드 색인 (D14) | 의미 평가셋 R@5 0.078 → 0.932, Ko-StrategyQA nDCG 0.592 → 0.786, LongMemEval-ko 0.525 → 0.649, 질의 13.5~150 ms (`docs/measurements/s7-semantic-search.md`) |
 | S8 | 정리 제안(사람 처리): 중복·충돌·오래됨·미분류 | 제안 정밀도·재현율 |
 | S9 | 정리 AI 처리자(로컬·연결된 AI)·유휴 시간(Sleep-Time) 정리 배치·자동 적용·일괄 되돌리기, 대화 정리(요약·사실 추출) | 사람 판정과 일치율, 되돌리기 성공 100%, 대화에서 뽑은 사실의 정확도 |
 | S10 | 공간 공개 범위, 가져오기(CLAUDE.md·공식 memory JSONL 등) | 공개 범위 누출 0, 가져오기 보존율 |

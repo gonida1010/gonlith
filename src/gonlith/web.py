@@ -3,6 +3,7 @@ from contextlib import asynccontextmanager
 from importlib.resources import files
 import json
 import secrets
+import threading
 from urllib.parse import urlparse
 import uuid
 
@@ -53,6 +54,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     token_state = {"launch": launch_token, "sessions": set()}
     html_body = render_ui_html(settings)
     holder = {}
+    semantic_install = {"running": False, "done": 0, "total": 0, "error": None}
 
     @asynccontextmanager
     async def lifespan(_app):
@@ -387,6 +389,48 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
             return JSONResponse({"error": str(error)}, status_code=400)
         return JSONResponse(outcome, status_code=201)
 
+    async def api_semantic(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        from gonlith.semantic import download_bytes
+
+        return JSONResponse(
+            {**_service().semantic_status(), "download_bytes": download_bytes(settings), "install": dict(semantic_install)}
+        )
+
+    async def api_enable_semantic(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        from gonlith.semantic import SemanticError, install_model
+
+        def progress(done, total):
+            semantic_install.update(done=done, total=total)
+
+        def run():
+            try:
+                install_model(home, settings, progress)
+                semantic_install.update(running=False)
+            except SemanticError as error:
+                semantic_install.update(running=False, error=str(error))
+
+        if not semantic_install["running"]:
+            semantic_install.update(running=True, done=0, total=0, error=None)
+            threading.Thread(target=run, name="gonlith-semantic-install", daemon=True).start()
+        return JSONResponse({"install": dict(semantic_install)}, status_code=202)
+
+    async def api_disable_semantic(request):
+        denied = _require_auth(request)
+        if denied:
+            return denied
+        from gonlith.semantic import remove_model
+
+        if semantic_install["running"]:
+            return JSONResponse({"error": "the model is still being installed"}, status_code=409)
+        remove_model(home, settings)
+        return JSONResponse(_service().semantic_status())
+
     routes = [
         Route("/auth", auth_exchange, methods=["GET"]),
         Route("/", index_page, methods=["GET"]),
@@ -405,6 +449,9 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         Route("/api/clients/{client_id:str}/connect", api_client_connect, methods=["POST"]),
         Route("/api/clients/{client_id:str}/disconnect", api_client_disconnect, methods=["POST"]),
         Route("/api/doctor", api_doctor, methods=["GET"]),
+        Route("/api/semantic", api_semantic, methods=["GET"]),
+        Route("/api/semantic", api_enable_semantic, methods=["POST"]),
+        Route("/api/semantic", api_disable_semantic, methods=["DELETE"]),
         Route("/api/documents", api_list_documents, methods=["GET"]),
         Route("/api/documents/upload", api_upload_document, methods=["POST"]),
         Route("/api/documents/url", api_ingest_url, methods=["POST"]),

@@ -11,11 +11,20 @@ SPACE_ENV = "GONLITH_SPACE"
 APP_NAME = "gonlith"
 DEFAULTS_RESOURCE = "defaults.toml"
 USER_CONFIG_FILE = "config.toml"
+WEIGHTS_FILE = "weights.bin"
 
 
 def data_home():
     configured = os.environ.get(HOME_ENV)
     return Path(configured).expanduser() if configured else user_data_path(APP_NAME)
+
+
+def semantic_model_dir(home, settings):
+    return Path(home) / settings["semantic"]["models_dir"] / settings["semantic"]["model"]
+
+
+def semantic_installed(home, settings):
+    return (semantic_model_dir(home, settings) / WEIGHTS_FILE).is_file()
 
 
 def _deep_merge(base, overrides):

@@ -361,6 +361,9 @@ async function api(action, payload = {}) {
     connect_client: ["POST", `/api/clients/${payload.client_id}/connect`],
     disconnect_client: ["POST", `/api/clients/${payload.client_id}/disconnect`],
     doctor: ["GET", "/api/doctor"],
+    semantic: ["GET", "/api/semantic"],
+    enable_semantic: ["POST", "/api/semantic"],
+    disable_semantic: ["DELETE", "/api/semantic"],
     documents: ["GET", "/api/documents"],
     ingest_url: ["POST", "/api/documents/url"],
     resolve_problem: ["POST", `/api/documents/problems/${payload.problem_id}/resolve`],
@@ -641,7 +644,7 @@ async function renderView() {
         view.innerHTML = `<div class="empty">gonlith setup / gonlith doctor</div>`;
         return;
       }
-      const data = await api("clients");
+      const [data, semantic] = await Promise.all([api("clients"), api("semantic")]);
       updateHeader(data.status);
       const cards = (data.clients || []).map((c) => {
         const badge = c.connected
@@ -660,7 +663,33 @@ async function renderView() {
             <div class="meta">${esc(c.config_path)}</div>
           </article>`;
       }).join("");
-      view.innerHTML = `<div style="margin-bottom:10px"><button class="btn primary" data-act="doctor">${esc(t("run_doctor"))}</button></div><div class="grid">${cards}</div>`;
+      const megabytes = (bytes) => Math.round(bytes / 1e6);
+      const install = semantic.install;
+      const semanticState = install.running
+        ? t("semantic_installing", { done: megabytes(install.done), total: megabytes(semantic.download_bytes) })
+        : install.error
+          ? install.error
+          : semantic.enabled
+            ? t("semantic_progress", { indexed: semantic.indexed, total: semantic.total })
+            : t("semantic_off_hint", { size: megabytes(semantic.download_bytes) });
+      const semanticButton = install.running
+        ? ""
+        : semantic.enabled
+          ? `<button class="btn" data-act="disable_semantic">${esc(t("semantic_disable"))}</button>`
+          : `<button class="btn primary" data-act="enable_semantic">${esc(t("semantic_enable"))}</button>`;
+      const semanticCard = `
+        <article class="card" style="margin-bottom:14px">
+          <div class="card-top">
+            <div class="meta"><strong>${esc(t("semantic_title"))}</strong>${semantic.enabled ? `<span class="pill ok">${esc(t("semantic_on_badge"))}</span>` : ""}</div>
+            <div class="actions">${semanticButton}</div>
+          </div>
+          <div class="content">${esc(t("semantic_description"))}</div>
+          <div class="meta">${esc(semanticState)}</div>
+        </article>`;
+      if (install.running || (semantic.enabled && semantic.indexed < semantic.total)) {
+        setTimeout(() => { if (state.tab === "clients") renderView(); }, 1000);
+      }
+      view.innerHTML = `${semanticCard}<div style="margin-bottom:10px"><button class="btn primary" data-act="doctor">${esc(t("run_doctor"))}</button></div><div class="grid">${cards}</div>`;
     }
   } catch (err) {
     view.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
@@ -860,6 +889,9 @@ document.getElementById("view").onclick = async (e) => {
     } else if (act === "doctor") {
       const report = await api("doctor");
       showToast(report.ok ? t("doctor_ok") : t("doctor_warn"));
+    } else if (act === "enable_semantic" || act === "disable_semantic") {
+      await api(act);
+      await renderView();
     } else if (act === "resolve_problem") {
       await api("resolve_problem", { problem_id: Number(btn.dataset.pid) });
       await renderView();

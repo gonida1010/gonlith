@@ -5,6 +5,7 @@ import difflib
 from pathlib import Path
 
 from gonlith import entries
+from gonlith.config import semantic_installed
 from gonlith.index import SearchIndex, dedup_hash
 from gonlith.ingest import (
     IngestError,
@@ -77,12 +78,82 @@ class MemoryService:
         )
         self.problems_store = IngestProblemStore(self.store.connection)
         self.mirror = MarkdownMirror(self.home, self.store.connection, settings)
+        self._semantic = None
+        self._semantic_stamp = None
         self._version = self.store.data_version()
         self._ensure_index()
         self._sync_mirror()
 
     def close(self):
+        self._close_semantic()
         self.store.close()
+
+    def _close_semantic(self):
+        if self._semantic is not None:
+            self._semantic.close()
+            self._semantic, self._semantic_stamp = None, None
+
+    def semantic_index(self):
+        if not semantic_installed(self.home, self.settings):
+            self._close_semantic()
+            return None
+        from gonlith.semantic import SemanticIndex, text_key
+
+        if self._semantic is None:
+            self._semantic = SemanticIndex(self.home, self.settings)
+        stamp = (self._root(), self.index.chunk_stamp())
+        if stamp != self._semantic_stamp:
+            items = [
+                {"kind": "document", "space": chunk["space"], "chunk": chunk, "text": chunk["text"], "key": text_key(chunk["text"])}
+                for chunk in self.index.all_chunks()
+            ]
+            for position, memory in sorted(self._active().items()):
+                content = read_content(self.state, self.store, position)
+                if content is not None:
+                    items.append(
+                        {"kind": "memory", "space": memory["space"], "position": position, "text": content, "key": text_key(content)}
+                    )
+            self._semantic.set_items(items)
+            self._semantic_stamp = stamp
+        return self._semantic
+
+    def embed_pending(self, *, keep_alive=None):
+        self.refresh()
+        semantic = self.semantic_index()
+        if semantic is None:
+            return 0
+        root = self._root()
+        count = semantic.embed_pending(keep_alive=keep_alive)
+        semantic.finish(root)
+        semantic.unload()
+        return count
+
+    def _candidates(self, query, scope, kinds, limit):
+        memories = self.index.candidates(query, scope, limit) if "memory" in kinds else []
+        chunks = self.index.chunk_candidates(query, scope, limit) if "document" in kinds else []
+        semantic = self.semantic_index()
+        if semantic is None:
+            return memories, chunks, "keyword"
+        semantic.embed_pending(budget_seconds=float(self.settings["semantic"]["search_budget_seconds"]))
+        ranked = semantic.candidates(query, limit, lambda item: item["space"] in scope and item["kind"] in kinds)
+        waiting = semantic.pending()
+        positions = {item["position"] for item in waiting if item["kind"] == "memory"}
+        chunk_ids = {item["chunk"]["chunk_id"] for item in waiting if item["kind"] == "document"}
+        scores = [score for _, score in ranked] or [0.0]
+
+        def interleaved(rank):
+            return scores[min(rank, len(scores) - 1)]
+
+        memories = [position for position, _ in memories if position in positions]
+        chunks = [chunk for chunk in chunks if chunk["chunk_id"] in chunk_ids]
+        memories = [(position, interleaved(rank)) for rank, position in enumerate(memories)]
+        chunks = [dict(chunk, score=interleaved(rank)) for rank, chunk in enumerate(chunks)]
+        for item, score in ranked:
+            if item["kind"] == "memory":
+                memories.append((item["position"], score))
+            else:
+                chunks.append(dict(item["chunk"], score=score))
+        return memories, chunks, "semantic"
 
     def _sync_mirror(self, only_keys=None, only_doc_ids=None):
         if self.mirror.enabled:
@@ -349,54 +420,58 @@ class MemoryService:
             raise ServiceError(f"unknown kinds {sorted(unknown)}")
         scope = list(dict.fromkeys(spaces or [self.default_space, self.personal_space]))
         pinned_boost = float(self.settings["search"]["pinned_boost"])
+        pinned_margin = float(self.settings["semantic"]["pinned_margin"])
         fetch_limit = max(limit * 4, max_limit)
         results, warnings = [], []
         if self._sync_warning:
             warnings.append(self._sync_warning)
-        if "memory" in active_kinds:
-            for position, score in self.index.candidates(query, scope, fetch_limit):
-                memory = self.state.memories.get(position)
-                if memory is None or memory["status"] != "active":
-                    continue
-                if as_of is not None and not entries.instant_matches_window(as_of, memory["valid_from"], memory["valid_to"]):
-                    continue
-                content = read_content(self.state, self.store, position)
-                if content is None:
-                    warnings.append(f"memory {position} failed its integrity check and was withheld")
-                    continue
-                boosted = score * pinned_boost if memory["pinned"] else score
-                results.append(dict(memory, id=position, kind="memory", content=content, score=boosted))
-        if "document" in active_kinds and as_of is None:
-            for chunk in self.index.chunk_candidates(query, scope, fetch_limit):
-                doc = self.state.documents.get(chunk["doc_position"])
-                if doc is None or doc["status"] != "active":
-                    continue
-                if read_content(self.state, self.store, doc["position"]) is None:
-                    warnings.append(f"document {doc['position']} failed its integrity check and was withheld")
-                    continue
-                results.append(
-                    {
-                        "id": doc["position"],
-                        "kind": "document",
-                        "content": chunk["text"],
-                        "category": "document",
-                        "space": doc["space"],
-                        "tags": list(doc["tags"]),
-                        "origin": "external",
-                        "source": doc["source_kind"],
-                        "source_uri": doc["source_uri"],
-                        "title": doc["title"],
-                        "heading_path": chunk["heading_path"],
-                        "chunk_index": chunk["chunk_index"],
-                        "client": doc["client"],
-                        "recorded_at": doc["recorded_at"],
-                        "valid_from": None,
-                        "valid_to": None,
-                        "pinned": False,
-                        "version": 1,
-                        "score": chunk["score"],
-                    }
-                )
+        if as_of is not None:
+            active_kinds.discard("document")
+        memory_hits, chunk_hits, ranking = self._candidates(query, scope, active_kinds, fetch_limit)
+        for position, score in memory_hits:
+            memory = self.state.memories.get(position)
+            if memory is None or memory["status"] != "active":
+                continue
+            if as_of is not None and not entries.instant_matches_window(as_of, memory["valid_from"], memory["valid_to"]):
+                continue
+            content = read_content(self.state, self.store, position)
+            if content is None:
+                warnings.append(f"memory {position} failed its integrity check and was withheld")
+                continue
+            boosted = score
+            if memory["pinned"]:
+                boosted = score + pinned_margin if ranking == "semantic" else score * pinned_boost
+            results.append(dict(memory, id=position, kind="memory", content=content, score=boosted))
+        for chunk in chunk_hits:
+            doc = self.state.documents.get(chunk["doc_position"])
+            if doc is None or doc["status"] != "active":
+                continue
+            if read_content(self.state, self.store, doc["position"]) is None:
+                warnings.append(f"document {doc['position']} failed its integrity check and was withheld")
+                continue
+            results.append(
+                {
+                    "id": doc["position"],
+                    "kind": "document",
+                    "content": chunk["text"],
+                    "category": "document",
+                    "space": doc["space"],
+                    "tags": list(doc["tags"]),
+                    "origin": "external",
+                    "source": doc["source_kind"],
+                    "source_uri": doc["source_uri"],
+                    "title": doc["title"],
+                    "heading_path": chunk["heading_path"],
+                    "chunk_index": chunk["chunk_index"],
+                    "client": doc["client"],
+                    "recorded_at": doc["recorded_at"],
+                    "valid_from": None,
+                    "valid_to": None,
+                    "pinned": False,
+                    "version": 1,
+                    "score": chunk["score"],
+                }
+            )
         results.sort(key=lambda item: item["score"], reverse=True)
         results = results[:limit]
         for item in results:
@@ -404,7 +479,7 @@ class MemoryService:
                 self._recent_external_ids.append(item["id"])
         if not self.state.ok:
             warnings.append(f"store integrity problems: {len(self.state.problems)} (run `gonlith verify`)")
-        return {"results": results, "warnings": warnings, "spaces": scope}
+        return {"results": results, "warnings": warnings, "spaces": scope, "ranking": ranking}
 
     def forget(self, memory_id, *, client, reason=None, writer="agent"):
         self.refresh()
@@ -572,7 +647,9 @@ class MemoryService:
         if query and query.strip() and status == "active":
             spaces = [space] if space else sorted({m["space"] for m in self.state.memories.values() if m["status"] == "active"})
             if spaces:
-                found = self.search(query.strip(), spaces=spaces, limit=min(effective_limit, self.settings["search"]["max_limit"]))
+                search_settings = self.settings["search"]
+                cap = search_settings["default_limit" if semantic_installed(self.home, self.settings) else "max_limit"]
+                found = self.search(query.strip(), spaces=spaces, limit=min(effective_limit, cap), kinds=["memory"])
                 for memory in found["results"]:
                     if category and memory["category"] != category:
                         continue
@@ -886,4 +963,9 @@ class MemoryService:
             "integrity_ok": self.state.ok,
             "problems": len(self.state.problems),
             "warnings": warnings,
+            "semantic": self.semantic_status(),
         }
+
+    def semantic_status(self):
+        semantic = self.semantic_index()
+        return {"enabled": False} if semantic is None else {"enabled": True, **semantic.progress()}

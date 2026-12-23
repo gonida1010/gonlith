@@ -1,4 +1,4 @@
-# eval/datasets.toml의 외부 평가 데이터를 고정 커밋에서 내려받아 캐시에 두고 크기·SHA-256을 잠금 파일에 기록·대조한다 (docs/research.md §9)
+# eval/datasets.toml·eval/models.toml에 등록한 평가 데이터와 측정용 모델을 고정 커밋에서 내려받아 캐시에 두고 크기·SHA-256을 잠금 파일에 기록·대조한다 (docs/research.md §9)
 import argparse
 import hashlib
 import json
@@ -8,7 +8,7 @@ import urllib.request
 from pathlib import Path
 
 PROJECT_ROOT = Path(__file__).resolve().parent.parent
-REGISTRY = PROJECT_ROOT / "eval" / "datasets.toml"
+DEFAULT_REGISTRY = PROJECT_ROOT / "eval" / "datasets.toml"
 CHUNK_BYTES = 1 << 20
 
 
@@ -31,21 +31,22 @@ def download(url, target):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--only", nargs="*", help="dataset ids to fetch (default: all)")
+    parser.add_argument("--only", nargs="*", help="ids to fetch (default: all)")
+    parser.add_argument("--registry", type=Path, default=DEFAULT_REGISTRY, help="registry file with [[dataset]] or [[model]] entries")
     args = parser.parse_args()
-    registry = tomllib.loads(REGISTRY.read_text(encoding="utf-8"))
+    registry = tomllib.loads(args.registry.read_text(encoding="utf-8"))
     cache = PROJECT_ROOT / registry["cache_dir"]
     lock_path = PROJECT_ROOT / registry["lock_file"]
     lock = json.loads(lock_path.read_text(encoding="utf-8")) if lock_path.exists() else {}
     failures = 0
-    for dataset in registry["dataset"]:
-        if args.only and dataset["id"] not in args.only:
+    for entry in registry.get("dataset", []) + registry.get("model", []):
+        if args.only and entry["id"] not in args.only:
             continue
-        for path in dataset["files"]:
-            key = f"{dataset['id']}@{dataset['revision']}/{path}"
-            target = cache / dataset["id"] / dataset["revision"] / path
+        for path in entry["files"]:
+            key = f"{entry['id']}@{entry['revision']}/{path}"
+            target = cache / entry["id"] / entry["revision"] / path
             if not target.exists():
-                download(registry["base_url"].format(id=dataset["id"], revision=dataset["revision"], path=path), target)
+                download(registry["base_url"].format(id=entry["id"], revision=entry["revision"], path=path), target)
             record = {"size": target.stat().st_size, "sha256": sha256_of(target)}
             if key in lock and lock[key] != record:
                 print(f"MISMATCH {key}: locked {lock[key]} got {record}", file=sys.stderr)

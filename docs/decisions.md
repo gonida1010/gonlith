@@ -8,7 +8,8 @@
 
 | # | 질문 | 추천 | 막는 단계 |
 | :--- | :--- | :--- | :--- |
-| D6 | 한국어 기억·문서 평가셋을 Hugging Face에 공개할지 | S7 측정 후 결정 | S7 |
+| D6 | 직접 만든 한국어 기억 평가셋 3종(`eval/memory_*_v1.json`)을 Hugging Face에 공개할지 | 첫 릴리스 때 함께 공개. 합성 데이터라 개인정보·회사 자료 없음 | 없음 |
+| D15 | 리랭커(KURE-Reranker-nano, 약 150 MB)를 "더 정확하게 찾기" 선택 기능으로 넣을지 | 첫 릴리스 뒤로 미룸. 정확도는 오르지만 문단 20개에 약 0.7초가 더 걸림 (`docs/measurements/s7-semantic-search.md` §6) | 없음 |
 
 ## 확인할 가정
 
@@ -64,3 +65,4 @@
 | 2026-12-03 | **D13** S3 관리 화면: 빌드 없는 정적 HTML·JS를 공용 자산으로 설계해 localhost 웹 화면과 MCP Apps(`io.modelcontextprotocol/ui`, `ui://`)를 동시 제공. 미지원 클라이언트는 텍스트 + localhost 자동 폴백 | 사용자 결정, `docs/design.md` §12.1, `docs/research.md` §11.1 |
 | 2026-12-03 | **D14** S7 한국어 검색 후보군: `fastembed`·`model2vec`·`sqlite-vec`에 더해 `KURE-v2`·`KURE-v3`·`KURE-Reranker`·`Qwen3-Embedding/Reranker-0.6B`·`zvec`을 측정 후보에 포함 (S7 착수 시 Python 3.14 호환 확인 후 실측) | 사용자 결정, `docs/design.md` §9, `docs/research.md` §11.3 |
 | 2026-12-23 | 감시·백업은 MCP 서버와 관리 화면이 켜질 때 자동 실행(`watch.background`), 백업은 24시간마다. 감시기는 자기가 수집했고 다른 감시 파일이 쓰지 않는 문서만 휴지통으로 보냄 | `docs/design.md` §6, §8.4, `docs/measurements/s6-watch-backup.md` §6 |
+| 2026-12-23 | 의미 검색은 KURE-v2 int8 하나, 기본 꺼짐. 켜면 단어 검색과 섞지 않고 의미 순위만 쓴다. 공식 파일을 받아 로컬에서 변환하므로 별도 모델 호스팅 없음 | `docs/design.md` §9, `docs/measurements/s7-semantic-search.md` |

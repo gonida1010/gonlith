@@ -1,0 +1,699 @@
+{
+ "version": "memory_identifier_v1",
+ "created": "2026-12-23",
+ "description": "Synthetic near-duplicate identifiers (tickets, error codes, versions, order numbers, file names, RFC 5737 documentation addresses). Generated with seed 42 for Gonlith S7 to test exact-string retrieval.",
+ "memories": [
+  {
+   "id": "i001",
+   "space": "eval",
+   "content": "ATL-1081 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i002",
+   "space": "eval",
+   "content": "ATL-1014 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i003",
+   "space": "eval",
+   "content": "ATL-1003 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i004",
+   "space": "eval",
+   "content": "ATL-1094 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i005",
+   "space": "eval",
+   "content": "ATL-1035 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i006",
+   "space": "eval",
+   "content": "ATL-1031 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i007",
+   "space": "eval",
+   "content": "ATL-1028 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i008",
+   "space": "eval",
+   "content": "ATL-1017 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i009",
+   "space": "eval",
+   "content": "ATL-1013 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i010",
+   "space": "eval",
+   "content": "ATL-1086 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i011",
+   "space": "eval",
+   "content": "ATL-1069 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i012",
+   "space": "eval",
+   "content": "ATL-1011 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i013",
+   "space": "eval",
+   "content": "ATL-1075 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i014",
+   "space": "eval",
+   "content": "ATL-1054 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i015",
+   "space": "eval",
+   "content": "ATL-1004 티켓은 로그인 화면 오류를 다룬다"
+  },
+  {
+   "id": "i016",
+   "space": "eval",
+   "content": "ATL-1027 티켓은 결제 화면 오류를 다룬다"
+  },
+  {
+   "id": "i017",
+   "space": "eval",
+   "content": "오류 코드 E4014는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i018",
+   "space": "eval",
+   "content": "오류 코드 E4046는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i019",
+   "space": "eval",
+   "content": "오류 코드 E4039는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i020",
+   "space": "eval",
+   "content": "오류 코드 E4030는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i021",
+   "space": "eval",
+   "content": "오류 코드 E4007는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i022",
+   "space": "eval",
+   "content": "오류 코드 E4072는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i023",
+   "space": "eval",
+   "content": "오류 코드 E4010는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i024",
+   "space": "eval",
+   "content": "오류 코드 E4093는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i025",
+   "space": "eval",
+   "content": "오류 코드 E4062는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i026",
+   "space": "eval",
+   "content": "오류 코드 E4008는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i027",
+   "space": "eval",
+   "content": "오류 코드 E4097는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i028",
+   "space": "eval",
+   "content": "오류 코드 E4068는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i029",
+   "space": "eval",
+   "content": "오류 코드 E4098는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i030",
+   "space": "eval",
+   "content": "오류 코드 E4016는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i031",
+   "space": "eval",
+   "content": "오류 코드 E4084는 서버를 다시 켜면 풀린다"
+  },
+  {
+   "id": "i032",
+   "space": "eval",
+   "content": "오류 코드 E4060는 캐시를 지우면 풀린다"
+  },
+  {
+   "id": "i033",
+   "space": "eval",
+   "content": "배포한 버전 2.2.5에서 속도가 느려졌다"
+  },
+  {
+   "id": "i034",
+   "space": "eval",
+   "content": "배포한 버전 1.3.5에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i035",
+   "space": "eval",
+   "content": "배포한 버전 2.2.7에서 속도가 느려졌다"
+  },
+  {
+   "id": "i036",
+   "space": "eval",
+   "content": "배포한 버전 3.4.9에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i037",
+   "space": "eval",
+   "content": "배포한 버전 3.8.0에서 속도가 느려졌다"
+  },
+  {
+   "id": "i038",
+   "space": "eval",
+   "content": "배포한 버전 3.8.4에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i039",
+   "space": "eval",
+   "content": "배포한 버전 3.1.2에서 속도가 느려졌다"
+  },
+  {
+   "id": "i040",
+   "space": "eval",
+   "content": "배포한 버전 2.1.1에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i041",
+   "space": "eval",
+   "content": "배포한 버전 3.8.2에서 속도가 느려졌다"
+  },
+  {
+   "id": "i042",
+   "space": "eval",
+   "content": "배포한 버전 2.4.9에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i043",
+   "space": "eval",
+   "content": "배포한 버전 1.5.3에서 속도가 느려졌다"
+  },
+  {
+   "id": "i044",
+   "space": "eval",
+   "content": "배포한 버전 3.4.8에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i045",
+   "space": "eval",
+   "content": "배포한 버전 2.4.0에서 속도가 느려졌다"
+  },
+  {
+   "id": "i046",
+   "space": "eval",
+   "content": "배포한 버전 1.6.4에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i047",
+   "space": "eval",
+   "content": "배포한 버전 1.0.5에서 속도가 느려졌다"
+  },
+  {
+   "id": "i048",
+   "space": "eval",
+   "content": "배포한 버전 1.4.2에서 속도가 빨라졌다"
+  },
+  {
+   "id": "i049",
+   "space": "eval",
+   "content": "주문번호 20261120-718는 반품 처리했다"
+  },
+  {
+   "id": "i050",
+   "space": "eval",
+   "content": "주문번호 20261110-193는 교환 처리했다"
+  },
+  {
+   "id": "i051",
+   "space": "eval",
+   "content": "주문번호 20261028-701는 반품 처리했다"
+  },
+  {
+   "id": "i052",
+   "space": "eval",
+   "content": "주문번호 20261018-690는 교환 처리했다"
+  },
+  {
+   "id": "i053",
+   "space": "eval",
+   "content": "주문번호 20261015-581는 반품 처리했다"
+  },
+  {
+   "id": "i054",
+   "space": "eval",
+   "content": "주문번호 20261224-384는 교환 처리했다"
+  },
+  {
+   "id": "i055",
+   "space": "eval",
+   "content": "주문번호 20261028-546는 반품 처리했다"
+  },
+  {
+   "id": "i056",
+   "space": "eval",
+   "content": "주문번호 20261225-193는 교환 처리했다"
+  },
+  {
+   "id": "i057",
+   "space": "eval",
+   "content": "주문번호 20261121-518는 반품 처리했다"
+  },
+  {
+   "id": "i058",
+   "space": "eval",
+   "content": "주문번호 20261120-786는 교환 처리했다"
+  },
+  {
+   "id": "i059",
+   "space": "eval",
+   "content": "주문번호 20261015-437는 반품 처리했다"
+  },
+  {
+   "id": "i060",
+   "space": "eval",
+   "content": "주문번호 20261125-395는 교환 처리했다"
+  },
+  {
+   "id": "i061",
+   "space": "eval",
+   "content": "주문번호 20261222-933는 반품 처리했다"
+  },
+  {
+   "id": "i062",
+   "space": "eval",
+   "content": "주문번호 20261211-565는 교환 처리했다"
+  },
+  {
+   "id": "i063",
+   "space": "eval",
+   "content": "주문번호 20261020-358는 반품 처리했다"
+  },
+  {
+   "id": "i064",
+   "space": "eval",
+   "content": "주문번호 20261113-891는 교환 처리했다"
+  },
+  {
+   "id": "i065",
+   "space": "eval",
+   "content": "설정은 app_main3.toml 파일에 있다"
+  },
+  {
+   "id": "i066",
+   "space": "eval",
+   "content": "로그는 app_main5.yaml 파일에 남는다"
+  },
+  {
+   "id": "i067",
+   "space": "eval",
+   "content": "설정은 api_dev8.yaml 파일에 있다"
+  },
+  {
+   "id": "i068",
+   "space": "eval",
+   "content": "로그는 job_test9.toml 파일에 남는다"
+  },
+  {
+   "id": "i069",
+   "space": "eval",
+   "content": "설정은 job_dev2.yaml 파일에 있다"
+  },
+  {
+   "id": "i070",
+   "space": "eval",
+   "content": "로그는 api_prod1.toml 파일에 남는다"
+  },
+  {
+   "id": "i071",
+   "space": "eval",
+   "content": "설정은 api_main1.toml 파일에 있다"
+  },
+  {
+   "id": "i072",
+   "space": "eval",
+   "content": "로그는 job_test3.yaml 파일에 남는다"
+  },
+  {
+   "id": "i073",
+   "space": "eval",
+   "content": "설정은 job_prod2.toml 파일에 있다"
+  },
+  {
+   "id": "i074",
+   "space": "eval",
+   "content": "로그는 api_dev3.toml 파일에 남는다"
+  },
+  {
+   "id": "i075",
+   "space": "eval",
+   "content": "설정은 api_test9.yaml 파일에 있다"
+  },
+  {
+   "id": "i076",
+   "space": "eval",
+   "content": "로그는 app_dev1.yaml 파일에 남는다"
+  },
+  {
+   "id": "i077",
+   "space": "eval",
+   "content": "설정은 app_dev2.yaml 파일에 있다"
+  },
+  {
+   "id": "i078",
+   "space": "eval",
+   "content": "로그는 api_dev7.yaml 파일에 남는다"
+  },
+  {
+   "id": "i079",
+   "space": "eval",
+   "content": "설정은 web_dev6.toml 파일에 있다"
+  },
+  {
+   "id": "i080",
+   "space": "eval",
+   "content": "로그는 api_main4.yaml 파일에 남는다"
+  },
+  {
+   "id": "i081",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.12다"
+  },
+  {
+   "id": "i082",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.109다"
+  },
+  {
+   "id": "i083",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.89다"
+  },
+  {
+   "id": "i084",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.180다"
+  },
+  {
+   "id": "i085",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.17다"
+  },
+  {
+   "id": "i086",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.139다"
+  },
+  {
+   "id": "i087",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.16다"
+  },
+  {
+   "id": "i088",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.240다"
+  },
+  {
+   "id": "i089",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.229다"
+  },
+  {
+   "id": "i090",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.18다"
+  },
+  {
+   "id": "i091",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.253다"
+  },
+  {
+   "id": "i092",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.121다"
+  },
+  {
+   "id": "i093",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.9다"
+  },
+  {
+   "id": "i094",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.74다"
+  },
+  {
+   "id": "i095",
+   "space": "eval",
+   "content": "테스트 서버 주소는 192.0.2.105다"
+  },
+  {
+   "id": "i096",
+   "space": "eval",
+   "content": "백업 서버 주소는 192.0.2.47다"
+  }
+ ],
+ "queries": [
+  {
+   "q": "ATL-1081",
+   "relevant": [
+    "i001"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "ATL-1031 무슨 내용이었지",
+   "relevant": [
+    "i006"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "ATL-1017",
+   "relevant": [
+    "i008"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "ATL-1086 무슨 내용이었지",
+   "relevant": [
+    "i010"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "ATL-1027",
+   "relevant": [
+    "i016"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "E4046",
+   "relevant": [
+    "i018"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "E4030 해결 방법",
+   "relevant": [
+    "i020"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "E4062",
+   "relevant": [
+    "i025"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "E4016 해결 방법",
+   "relevant": [
+    "i030"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "E4060",
+   "relevant": [
+    "i032"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "2.2.5 버전",
+   "relevant": [
+    "i033"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "1.3.5",
+   "relevant": [
+    "i034"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "2.1.1 버전",
+   "relevant": [
+    "i040"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "2.4.9",
+   "relevant": [
+    "i042"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "1.4.2 버전",
+   "relevant": [
+    "i048"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "주문 20261224-384 어떻게 됐어",
+   "relevant": [
+    "i054"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "20261120-786",
+   "relevant": [
+    "i058"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "주문 20261125-395 어떻게 됐어",
+   "relevant": [
+    "i060"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "20261222-933",
+   "relevant": [
+    "i061"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "주문 20261113-891 어떻게 됐어",
+   "relevant": [
+    "i064"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "app_main3.toml",
+   "relevant": [
+    "i065"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "app_main5.yaml 파일이 뭐야",
+   "relevant": [
+    "i066"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "job_test9.toml",
+   "relevant": [
+    "i068"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "api_dev3.toml 파일이 뭐야",
+   "relevant": [
+    "i074"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "app_dev1.yaml",
+   "relevant": [
+    "i076"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "192.0.2.109 어떤 서버야",
+   "relevant": [
+    "i082"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "192.0.2.180",
+   "relevant": [
+    "i084"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "192.0.2.229 어떤 서버야",
+   "relevant": [
+    "i089"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "192.0.2.121",
+   "relevant": [
+    "i092"
+   ],
+   "type": "identifier"
+  },
+  {
+   "q": "192.0.2.47 어떤 서버야",
+   "relevant": [
+    "i096"
+   ],
+   "type": "identifier"
+  }
+ ]
+}
