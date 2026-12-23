@@ -1,0 +1,59 @@
+# NVIDIA Nemotron-Personas-Korea(CC BY 4.0) 표본으로 한국어 기억 검색 평가셋을 만드는 설정: 표본·로컬 모델·프롬프트 (docs/design.md §17)
+dataset = "nvidia/Nemotron-Personas-Korea"
+revision = "ada0f5b53a38bb5a30cce09358adde883c1ab63a"
+rows_url = "https://datasets-server.huggingface.co/rows"
+total_rows = 1000000
+people = 200
+seed = 42
+request_interval_seconds = 3.0
+request_timeout_seconds = 60
+request_attempts = 8
+work_dir = "eval/.cache/persona"
+output = "eval/memory_persona_ko_v1.json"
+
+[llm]
+endpoint = "http://127.0.0.1:11434/api/chat"
+model = "qwen3.8:27b-mxfp8"
+think = false
+temperature = 0.3
+context_tokens = 8192
+timeout_seconds = 600
+attempts = 3
+
+[generate]
+memories = 14
+questions = 5
+exclude_fields = ["uuid", "country"]
+memory_prompt = """아래는 가상 인물 한 명의 정보다. 이 사람이 AI 비서와 대화하며 저장했을 법한 짧은 기억을 정확히 {memories}개 만들어라.
+
+규칙:
+- 모든 기억은 한국어로 쓴다.
+- 기억 하나에 사실 하나만 담는다. 한 문장, 평서문.
+- 정보에 있는 사실만 쓴다. 새로 지어내지 않는다.
+- 서로 다른 주제로 고르게 만든다: 거주지, 가족, 직업, 건강, 음식, 취미, 여행, 기술, 목표 등.
+- 사람 이름을 쓰지 않는다. 주어는 생략하거나 '사용자'로 쓴다.
+- 서로 내용이 겹치지 않게 한다.
+
+인물 정보(JSON):
+{persona}"""
+question_prompt = """아래는 한 사용자에 대해 저장된 기억 목록이다. 이 사용자가 나중에 AI 비서에게 물을 질문을 만들어라.
+
+서로 다른 기억 {questions}개를 고르고, 고른 기억마다 질문 두 개를 쓴다.
+- natural: 평소 말투로 자연스럽게 묻는 짧은 질문. 단어를 일부러 피하거나 맞추지 않는다.
+- paraphrase: 같은 것을 묻지만 기억에 나온 명사와 동사를 쓰지 않고 다른 말로 바꾼 짧은 질문.
+
+규칙:
+- 모든 질문은 한국어로 쓴다.
+- 질문은 사용자 본인이 자기 일을 묻는 1인칭이다.
+- 질문에 답을 넣지 않는다.
+- 고른 기억을 봐야만 답할 수 있어야 한다. 다른 기억으로도 답이 되는 넓은 질문은 피한다.
+
+기억 목록(JSON):
+{memories}"""
+judge_prompt = """아래 질문들에 대해, 기억 목록 중 질문의 답이 직접 들어 있는 기억의 번호를 모두 골라라. 주제만 비슷하고 답이 없으면 고르지 않는다. 답이 되는 기억이 없으면 빈 목록을 쓴다.
+
+기억 목록(JSON):
+{memories}
+
+질문 목록(JSON):
+{questions}"""
