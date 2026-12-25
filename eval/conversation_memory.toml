@@ -7,6 +7,7 @@ attempts = 2
 seed = 42
 questions = 60
 budget_chars = 2000
+search_results = 10
 fact_tokens = 3000
 answer_tokens = 300
 fact_prompt = """Below is one conversation between a user and an AI assistant, held on {date}. List what is worth remembering about the user for later: facts, events, plans, preferences, numbers, names, places, and concrete recommendations or answers the assistant gave.

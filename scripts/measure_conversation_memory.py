@@ -3,10 +3,12 @@ import argparse
 import json
 import random
 import sys
+import tempfile
 import time
 import tomllib
 import urllib.request
 from collections import defaultdict
+from datetime import datetime
 from pathlib import Path
 
 import numpy as np
@@ -47,13 +49,17 @@ def rows_of(path):
     return [json.loads(line) for line in path.read_text().splitlines()] if path.exists() else []
 
 
-def load(path, config):
+def load(path, config, fresh=0):
     source = [row for row in rows_of(path) if not row["question_id"].endswith("_abs")]
     chosen = random.Random(config["seed"]).sample(source, config["questions"])
+    if fresh:
+        used = {row["question_id"] for row in chosen}
+        rest = [row for row in source if row["question_id"] not in used]
+        chosen = random.Random(config["seed"]).sample(rest, min(fresh, len(rest)))
     sessions = {}
     for row in chosen:
         for name, date, turns in zip(row["haystack_session_ids"], row["haystack_dates"], row["haystack_sessions"]):
-            sessions[name] = {"date": str(date), "text": "\n\n".join(f"### {turn['role']}\n\n{turn['content'].strip()}" for turn in turns)}
+            sessions[name] = {"date": str(date), "turns": turns, "text": "\n\n".join(f"### {turn['role']}\n\n{turn['content'].strip()}" for turn in turns)}
     return chosen, sessions
 
 
@@ -117,9 +123,51 @@ def write_contexts(config, home, chosen, sessions, folder):
                 output.write(json.dumps({"number": number, "way": name, "notes": "\n".join(notes)}, ensure_ascii=False) + "\n")
 
 
-def write_answers(config, model, chosen, folder):
+def write_search_contexts(config, model_home, chosen, sessions, folder, facts_path):
+    from gonlith.config import load_settings
+    from gonlith.service import MemoryService
+
+    limit = config["search_results"]
+    with tempfile.TemporaryDirectory() as temporary, (folder / "contexts.jsonl").open("w") as output:
+        home = Path(temporary)
+        settings = load_settings(home)
+        service = MemoryService(home, settings, session="measure")
+        documents = {}
+        for name, session in sessions.items():
+            sent = datetime.strptime(session["date"][:10], "%Y/%m/%d").date().isoformat()
+            turns = [{"sender": turn["role"], "text": turn["content"], "created_at": f"{sent}T00:00:00Z"} for turn in session["turns"]]
+            body = json.dumps({"name": "대화", "chat_messages": turns}, ensure_ascii=False).encode()
+            documents[name] = (service.ingest_bytes(f"{name}.json", body)["id"], sent)
+        for row in rows_of(facts_path):
+            if row["session"] in documents:
+                document, sent = documents[row["session"]]
+                for fact in row["facts"]:
+                    service.remember(f"[{sent}] {fact}", category="fact", source="file", client="measure", writer="human", derived_from=[document])
+        for ranking in ("keyword", "semantic"):
+            if ranking == "semantic":
+                (home / settings["semantic"]["models_dir"]).symlink_to((model_home / settings["semantic"]["models_dir"]).resolve())
+                service.embed_pending()
+            mixed = []
+            for number, row in enumerate(chosen):
+                found = {}
+                for way, kinds in (("facts", ["memory"]), ("chunks", ["document"]), ("as ranked", None)):
+                    outcome = service.search(row["question"], limit=limit, kinds=kinds)
+                    assert outcome["ranking"] == ranking, outcome["ranking"]
+                    found[way] = outcome["results"]
+                mixed.append(sum(item["kind"] == "memory" for item in found["as ranked"]))
+                found["half and half"] = found.pop("facts")[: limit // 2] + found["chunks"][: limit - limit // 2]
+                for way, results in found.items():
+                    notes = [item["content"] for item in results]
+                    output.write(json.dumps({"number": number, "way": f"{ranking} {way}", "notes": "\n\n".join(notes)}, ensure_ascii=False) + "\n")
+            print(f"{ranking}: facts among the {limit} results as ranked {np.mean(mixed):.1f}, questions with none {mixed.count(0)}, only facts {mixed.count(limit)}", flush=True)
+        service.close()
+
+
+def write_answers(config, model, chosen, folder, ways):
     with (folder / "answers.jsonl").open("w") as output:
         for row in rows_of(folder / "contexts.jsonl"):
+            if ways and row["way"] not in ways:
+                continue
             question = chosen[row["number"]]
             prompt = config["answer_prompt"].format(date=question["question_date"], notes=row["notes"] or "(none)", question=question["question"])
             answer = tried(config, lambda: ask(config, model, prompt, config["answer_tokens"]))
@@ -138,43 +186,49 @@ def write_grades(config, model, chosen, folder):
             output.flush()
 
 
-def report(folder):
+def report(folder, base_way):
     for path in sorted(folder.glob("grades.*.jsonl")):
         ways = defaultdict(dict)
         for row in rows_of(path):
             ways[row["way"]][row["number"]] = row["correct"]
-        base, rng = ways["chunks"], np.random.default_rng(42)
+        base, rng = ways[base_way], np.random.default_rng(42)
         print(path.stem)
         for way, marks in ways.items():
             gain = np.array([marks[n] - base[n] for n in sorted(base)], dtype=float)
             low, high = np.percentile(gain[rng.integers(0, len(gain), (10000, len(gain)))].mean(axis=1), [2.5, 97.5])
-            print(f"  {way:44} correct {np.mean(list(marks.values())):.3f}  vs chunks {gain.mean():+.3f} [{low:+.3f}, {high:+.3f}]")
+            print(f"  {way:44} correct {np.mean(list(marks.values())):.3f}  vs {base_way} {gain.mean():+.3f} [{low:+.3f}, {high:+.3f}]")
 
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("stage", choices=("facts", "contexts", "answers", "grades", "report"))
+    parser.add_argument("stage", choices=("facts", "contexts", "search", "answers", "grades", "report"))
     parser.add_argument("--config", type=Path, default=Path("eval/conversation_memory.toml"))
     parser.add_argument("--chats", type=Path, required=True, help="longmemeval-oracle-ko jsonl")
     parser.add_argument("--folder", type=Path, required=True, help="where every stage writes its rows")
     parser.add_argument("--model")
     parser.add_argument("--home", type=Path)
     parser.add_argument("--questions", type=int)
+    parser.add_argument("--facts", type=Path, help="facts file used by the search stage")
+    parser.add_argument("--fresh", type=int, default=0, help="use this many questions that the default sample does not contain")
+    parser.add_argument("--way", action="append", help="answer only this way (repeatable)")
+    parser.add_argument("--base", default="chunks", help="way every other way is compared with in the report")
     args = parser.parse_args()
     config = tomllib.loads(args.config.read_text())
     config["questions"] = args.questions or config["questions"]
     args.folder.mkdir(parents=True, exist_ok=True)
-    chosen, sessions = load(args.chats, config)
+    chosen, sessions = load(args.chats, config, args.fresh)
     if args.stage == "facts":
         write_facts(config, args.model, sessions, args.folder / f"facts.{args.model.replace(':', '-')}.jsonl")
     elif args.stage == "contexts":
         write_contexts(config, args.home, chosen, sessions, args.folder)
+    elif args.stage == "search":
+        write_search_contexts(config, args.home, chosen, sessions, args.folder, args.facts)
     elif args.stage == "answers":
-        write_answers(config, args.model, chosen, args.folder)
+        write_answers(config, args.model, chosen, args.folder, args.way)
     elif args.stage == "grades":
         write_grades(config, args.model, chosen, args.folder)
     else:
-        report(args.folder)
+        report(args.folder, args.base)
 
 
 if __name__ == "__main__":
