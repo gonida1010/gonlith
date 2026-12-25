@@ -41,7 +41,7 @@ asr_command = "whisper-cli"
 asr_model_path = ""
 language = "ko"
 keep_original_audio = false
-consent_notice = "다른 사람의 목소리가 포함된 녹음은 녹음 대상의 동의를 받은 뒤 가져오세요. 원본 음성 파일은 기본으로 보관하지 않습니다."
+consent_notice = "Get consent before importing a recording of someone else. The original audio is not kept by default."
 
 [watch]
 background = true
@@ -77,7 +77,10 @@ idle_unload_seconds = 600.0
 [web]
 host = "127.0.0.1"
 port = 8765
-default_locale = "ko"
+default_locale = "auto"
+default_theme = "auto"
+preferences_file = "preferences.json"
+preference_choices = { locale = ["auto", "ko", "en"], theme = ["auto", "light", "dark"] }
 cookie_name = "gonlith_session"
 token_bytes = 24
 history_limit = 100
@@ -102,7 +105,7 @@ default_source = "conversation"
 [insights]
 category = "insight"
 brief_category = "note"
-brief_heading = "[시작 노트] {topic}"
+brief_heading = { ko = "[시작 노트] {topic}", en = "[Starting note] {topic}" }
 related_limit = 10
 preselect_top = 1
 shared_extra = 3

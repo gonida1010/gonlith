@@ -44,7 +44,7 @@ def test_full_management_ui_workflow_over_http(web_client):
     assert client.get(f"/auth?token={app.state.launch_token}").status_code == 200
     page = client.get("/")
     assert page.status_code == 200
-    assert "AI가 아는 나" in page.text and "What AI Knows" in page.text
+    assert "AI가 아는 나" in page.text and "What AI knows" in page.text
     assert all(jargon not in page.text for jargon in ("Merkle", "DSSE", "WAL"))
 
     created = client.post(
@@ -106,3 +106,36 @@ def test_cli_search_and_undo_commands(home):
     assert undone.exit_code == 0 and '"action": "restore"' in undone.stdout
     found = runner.invoke(cli_app, ["search", "되돌리기", "--json"])
     assert found.exit_code == 0 and "CLI 검색과 되돌리기 시험" in found.stdout
+
+
+def test_language_and_theme_are_remembered_and_wrong_values_refused(web_client, home):
+    client, app = web_client
+    assert client.put("/api/preferences", json={"locale": "en"}).status_code == 401
+    client.get(f"/auth?token={app.state.launch_token}")
+    assert '{"locale": "auto", "theme": "auto"}' in client.get("/").text
+    assert client.put("/api/preferences", json={"locale": "en"}).json() == {"locale": "en", "theme": "auto"}
+    assert client.put("/api/preferences", json={"theme": "dark"}).json() == {"locale": "en", "theme": "dark"}
+    for wrong in ({"locale": "xx"}, {"color": "red"}, {}, ["en"]):
+        assert client.put("/api/preferences", json=wrong).status_code == 400
+    assert '{"locale": "en", "theme": "dark"}' in client.get("/").text
+    (home / "preferences.json").write_text('{"locale": "</script>", "theme": "light"}', encoding="utf-8")
+    assert '{"locale": "auto", "theme": "light"}' in client.get("/").text
+    (home / "preferences.json").write_text("broken", encoding="utf-8")
+    assert '{"locale": "auto", "theme": "auto"}' in client.get("/").text
+
+
+def test_both_languages_have_every_text_the_screen_uses():
+    import re
+    from importlib.resources import files
+
+    from gonlith.web import load_i18n
+
+    texts = load_i18n()
+    page = files("gonlith.ui").joinpath("app.html").read_text(encoding="utf-8")
+    used = set(re.findall(r'\bt\(\s*"([a-z_]+)"', page))
+    tabs = {tab for tab in re.findall(r"^  ([a-z]+): render|, ([a-z]+): render|^const VIEWS = {\\n  ([a-z]+)", page, re.M) for tab in tab if tab}
+    used |= {f"{kind}_{tab}" for tab in tabs for kind in ("tab", "sub")}
+    assert len(used) > 80 and len(tabs) == 9
+    assert set(texts["ko"]) == set(texts["en"]) and used <= set(texts["ko"])
+    for key in used:
+        assert set(re.findall(r"{\w+}", texts["ko"][key])) == set(re.findall(r"{\w+}", texts["en"][key])), key

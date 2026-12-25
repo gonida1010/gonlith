@@ -97,7 +97,7 @@ def test_related_insights_preselect_only_tag_matches_and_the_best_hit(service):
 def test_starting_something_new_writes_a_note_that_ai_profile_shows(service):
     seat = insight(service, "통로 쪽 자리가 편했다\n아이와 함께일 때만", tags=["여행"])
     car = insight(service, "렌터카는 공항 밖이 싸다", tags=["여행"])
-    outcome = service.start_from_insights("강릉 여행", [car, seat], space="강릉")
+    outcome = service.start_from_insights("강릉 여행", [car, seat], space="강릉", locale="ko")
     note = service.get_memory(outcome["id"])
     assert note["space"] == "강릉" and note["derived_from"] == [seat, car]
     assert note["content"] == f"[시작 노트] 강릉 여행\n- 통로 쪽 자리가 편했다 (#{seat})\n- 렌터카는 공항 밖이 싸다 (#{car})"

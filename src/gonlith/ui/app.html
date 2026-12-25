@@ -1,281 +1,258 @@
 <!-- Gonlith 공용 정적 관리 화면: localhost 웹과 MCP Apps(ui://)에서 동일하게 동작한다 (docs/design.md §12.1) -->
 <!DOCTYPE html>
-<html lang="ko">
+<html lang="en">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Gonlith</title>
 <style>
 :root {
-  --bg: #f6f7f9;
-  --surface: #ffffff;
-  --surface-2: #f0f2f6;
-  --border: #dfe3eb;
-  --text: #161b26;
-  --muted: #5c6577;
-  --accent: #2563eb;
-  --accent-soft: #e8f0fe;
-  --ok: #15803d;
-  --ok-soft: #dcfce7;
-  --warn: #b45309;
-  --warn-soft: #fef3c7;
-  --danger: #b91c1c;
-  --danger-soft: #fee2e2;
-  --radius: 10px;
+  color-scheme: light dark;
+  --side: light-dark(#f2f2f4, #0f1011);
+  --bg: light-dark(#fafafb, #151618);
+  --surface: light-dark(#ffffff, #1b1c1f);
+  --hover: light-dark(#f4f4f6, #222327);
+  --line: light-dark(#e6e6ea, #2b2c31);
+  --text: light-dark(#1a1b1e, #ededf0);
+  --muted: light-dark(#63666f, #9b9da6);
+  --accent: light-dark(#5151cd, #a3a6f5);
+  --accent-soft: light-dark(#ececfb, #292a45);
+  --ok: light-dark(#197a43, #5fce8c);
+  --warn: light-dark(#935405, #f0b454);
+  --warn-soft: light-dark(#fdf1dc, #37290f);
+  --danger: light-dark(#b3261e, #f28b82);
+  --shadow: 0 1px 2px light-dark(rgb(0 0 0 / .04), rgb(0 0 0 / .3));
+  --radius: 12px;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #0f131a;
-    --surface: #171c26;
-    --surface-2: #1f2633;
-    --border: #2c3545;
-    --text: #edf1f7;
-    --muted: #98a3b8;
-    --accent: #60a5fa;
-    --accent-soft: #1e2d47;
-    --ok: #4ade80;
-    --ok-soft: #143322;
-    --warn: #fbbf24;
-    --warn-soft: #362912;
-    --danger: #f87171;
-    --danger-soft: #3a1a1d;
-  }
-}
+:root[data-theme="light"] { color-scheme: light; }
+:root[data-theme="dark"] { color-scheme: dark; }
 * { box-sizing: border-box; }
+[hidden] { display: none !important; }
 body {
   margin: 0;
-  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif;
+  font: 14px/1.6 "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif;
   background: var(--bg);
   color: var(--text);
-  line-height: 1.5;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  -webkit-font-smoothing: antialiased;
 }
-.wrap { max-width: 1040px; margin: 0 auto; padding: 16px; }
-header {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 12px 16px;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  margin-bottom: 14px;
-}
-.brand { display: flex; align-items: center; gap: 10px; font-weight: 700; font-size: 17px; }
-.pill {
-  font-size: 12px;
-  font-weight: 600;
-  padding: 3px 9px;
-  border-radius: 999px;
-  background: var(--surface-2);
-  color: var(--muted);
-}
-.pill.ok { background: var(--ok-soft); color: var(--ok); }
-.pill.warn { background: var(--warn-soft); color: var(--warn); }
-.pill.accent { background: var(--accent-soft); color: var(--accent); }
-.pill.ext { background: var(--warn-soft); color: var(--warn); }
-.header-right { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-nav {
-  display: flex;
-  gap: 6px;
-  flex-wrap: wrap;
-  margin-bottom: 14px;
-}
-button, select, input, textarea {
-  font: inherit;
-  color: inherit;
-}
-.tab {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  padding: 8px 14px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-weight: 600;
-  font-size: 14px;
-}
-.tab.active {
-  background: var(--accent);
-  color: #fff;
-  border-color: var(--accent);
-}
-.btn {
-  border: 1px solid var(--border);
-  background: var(--surface);
-  padding: 6px 12px;
-  border-radius: 8px;
-  cursor: pointer;
-  font-size: 13px;
-  font-weight: 600;
-}
-.btn.primary { background: var(--accent); color: #fff; border-color: var(--accent); }
-.btn.danger { color: var(--danger); border-color: var(--danger-soft); background: var(--danger-soft); }
-.btn:hover { opacity: 0.9; }
-.filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin-bottom: 14px;
-  background: var(--surface);
-  padding: 12px;
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-}
-.filters input[type="search"] {
-  flex: 1 1 220px;
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.filters select {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.group { margin-bottom: 18px; }
-.group h3 { margin: 0 0 8px 2px; font-size: 14px; color: var(--muted); }
-.grid { display: grid; gap: 10px; }
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  padding: 12px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
-}
-.card-top {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  flex-wrap: wrap;
-}
-.meta { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; font-size: 12px; color: var(--muted); }
-.content { white-space: pre-wrap; word-break: break-word; font-size: 14px; }
-.actions { display: flex; gap: 6px; flex-wrap: wrap; }
-.empty {
-  text-align: center;
-  color: var(--muted);
-  padding: 36px 16px;
-  background: var(--surface);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius);
-}
-.toast {
-  position: fixed;
-  bottom: 16px;
-  right: 16px;
-  padding: 10px 14px;
-  border-radius: 8px;
-  background: var(--text);
-  color: var(--bg);
-  font-size: 13px;
-  font-weight: 600;
-  display: none;
-  z-index: 40;
-}
-.modal-backdrop {
-  position: fixed;
-  inset: 0;
-  background: rgba(0, 0, 0, 0.45);
-  display: none;
-  align-items: center;
-  justify-content: center;
-  padding: 16px;
-  z-index: 30;
-}
-.modal-backdrop.open { display: flex; }
-.modal {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  width: min(680px, 100%);
-  max-height: 90vh;
-  overflow-y: auto;
-  padding: 18px;
-}
-.modal h2 { margin: 0 0 12px; font-size: 17px; }
-.field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
-.field label { font-size: 12px; font-weight: 600; color: var(--muted); }
-.field input, .field select, .field textarea {
-  padding: 8px 10px;
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  background: var(--bg);
-}
-.field textarea { min-height: 92px; resize: vertical; }
-.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; }
-.versions { margin-top: 16px; border-top: 1px solid var(--border); padding-top: 12px; }
-.version-item {
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 10px;
-  margin-bottom: 8px;
-  background: var(--bg);
-}
-.diff {
-  margin: 6px 0 0;
-  padding: 8px;
-  border-radius: 6px;
-  background: var(--surface-2);
-  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-  font-size: 12px;
-  overflow-x: auto;
-}
+button, select, input, textarea { font: inherit; color: inherit; }
+button { cursor: pointer; }
+button:disabled { cursor: default; opacity: .45; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+svg.icon { width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+h1, h2, h3, p { margin: 0; }
+
+.app { display: grid; grid-template-columns: 236px minmax(0, 1fr); min-height: 100vh; }
+.side { position: sticky; top: 0; height: 100vh; display: flex; flex-direction: column; gap: 18px; padding: 18px 12px 14px; background: var(--side); overflow-y: auto; }
+.brand { display: flex; align-items: center; gap: 9px; padding: 0 8px; font-size: 15px; font-weight: 650; letter-spacing: -.01em; }
+.brand svg { width: 22px; height: 22px; }
+.new { display: flex; align-items: center; justify-content: center; gap: 7px; height: 36px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); box-shadow: var(--shadow); font-weight: 600; }
+.new:hover { background: var(--hover); }
+nav { display: flex; flex-direction: column; gap: 1px; }
+.nav-label { padding: 14px 10px 5px; font-size: 12px; color: var(--muted); }
+.nav-label:first-child { padding-top: 0; }
+.tab { display: flex; align-items: center; gap: 10px; height: 34px; padding: 0 10px; border: 0; border-radius: 8px; background: none; color: var(--muted); text-align: left; white-space: nowrap; }
+.tab:hover { background: light-dark(#e9e9ec, #1b1c1f); color: var(--text); }
+.tab.active { background: light-dark(#e2e2e7, #26272b); color: var(--text); font-weight: 600; }
+.side-foot { margin-top: auto; padding: 0 10px; font-size: 12px; color: var(--muted); }
+.side-foot b { display: flex; align-items: center; gap: 7px; font-weight: 500; }
+.side-foot b::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: var(--ok); }
+.side-foot.warn b { color: var(--warn); }
+.side-foot.warn b::before { background: var(--warn); }
+
+.main { width: 100%; max-width: 900px; margin: 0 auto; padding: 38px 32px 80px; }
+.page { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 22px; }
+.page h1 { font-size: 23px; line-height: 1.3; font-weight: 680; letter-spacing: -.02em; }
+.page p { margin-top: 4px; color: var(--muted); max-width: 62ch; }
+
+.btn { display: inline-flex; align-items: center; justify-content: center; gap: 6px; min-height: 34px; padding: 5px 13px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); font-weight: 550; white-space: nowrap; }
+.btn:hover:not(:disabled) { background: var(--hover); }
+.btn.primary { background: var(--text); border-color: var(--text); color: var(--bg); }
+.btn.primary:hover:not(:disabled) { background: color-mix(in srgb, var(--text) 86%, var(--bg)); }
+.btn.quiet { border-color: transparent; background: none; color: var(--muted); }
+.btn.quiet:hover { background: var(--hover); color: var(--text); }
+.icon-btn { display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--muted); }
+.icon-btn:hover { background: light-dark(#e9e9ec, #2e2f35); color: var(--text); }
+.icon-btn.on { color: var(--accent); }
+.icon-btn.on svg { fill: currentColor; }
+
+input:not([type="checkbox"]):not([type="radio"]), select, textarea { width: 100%; min-height: 38px; padding: 7px 11px; border: 1px solid var(--line); border-radius: 9px; background: var(--surface); }
+input::placeholder, textarea::placeholder { color: var(--muted); opacity: 1; }
+input:focus, select:focus, textarea:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+input[type="checkbox"] { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); flex: none; }
+textarea { min-height: 88px; resize: vertical; line-height: 1.6; }
+.field { display: grid; gap: 5px; margin-bottom: 13px; }
+.field > span { font-size: 13px; color: var(--muted); }
+.row { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0 12px; }
+.bar { display: flex; gap: 8px; margin-bottom: 18px; }
+.bar > input { flex: 1; }
+.search { display: grid; grid-template-columns: 1fr repeat(3, auto); gap: 8px; margin-bottom: 18px; }
+.search-box { position: relative; }
+.search-box svg { position: absolute; left: 12px; top: 11px; color: var(--muted); }
+.search-box input { padding-left: 37px; }
+
+.group { margin-top: 30px; }
+.group:first-child { margin-top: 0; }
+.group > h2 { display: flex; align-items: baseline; gap: 7px; margin: 0 0 9px 2px; font-size: 14px; font-weight: 620; }
+.group > h2 span { color: var(--muted); font-weight: 450; }
+.list, .panel { border: 1px solid var(--line); border-radius: var(--radius); background: var(--surface); box-shadow: var(--shadow); }
+.panel { padding: 18px; }
+.panel + .panel, .stack > * + * { margin-top: 12px; }
+.panel h3 { font-size: 15px; font-weight: 620; }
+.panel-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; }
+.item { display: flex; align-items: flex-start; gap: 12px; padding: 13px 12px 13px 17px; }
+.item + .item { border-top: 1px solid var(--line); }
+.item[data-open] { cursor: pointer; }
+.item[data-open]:hover { background: var(--hover); }
+.item:first-child { border-radius: 11px 11px 0 0; }
+.item:last-child { border-radius: 0 0 11px 11px; }
+.item:only-child { border-radius: 11px; }
+.item-body { flex: 1; min-width: 0; }
+.item > input { margin-top: 4px; }
+.item-actions { display: flex; align-items: center; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+.content { white-space: pre-wrap; }
+.strong { font-weight: 570; }
+.meta { display: flex; flex-wrap: wrap; align-items: center; gap: 1px 0; margin-top: 3px; font-size: 12.5px; color: var(--muted); }
+.meta > *:not(:last-child)::after { content: "·"; margin: 0 7px; opacity: .6; }
+.meta button { padding: 0; border: 0; background: none; color: inherit; text-decoration: underline; text-decoration-color: var(--line); text-underline-offset: 3px; }
+.meta button:hover { color: var(--accent); }
+.note { margin: 0 0 14px 2px; color: var(--muted); font-size: 13px; }
+.tag-warn { padding: 1px 8px; border-radius: 6px; background: var(--warn-soft); color: var(--warn); font-size: 12px; }
+.state { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; color: var(--muted); white-space: nowrap; }
+.state.ok { color: var(--ok); }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 14px; }
+.chip { min-height: 30px; padding: 2px 11px; border: 1px solid var(--line); border-radius: 15px; background: none; color: var(--muted); font-size: 13px; }
+.chip:hover { color: var(--text); background: var(--hover); }
+.chip.active { background: var(--accent-soft); border-color: transparent; color: var(--accent); font-weight: 600; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; border: 1px solid var(--line); border-radius: 10px; margin-bottom: 14px; }
+.pair > div { padding: 12px 14px; }
+.pair > div + div { border-left: 1px solid var(--line); }
+.pair h3 { margin-bottom: 4px; font-size: 13px; color: var(--muted); font-weight: 550; }
+.actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.pick { display: flex; gap: 10px; padding: 8px 0; }
+.pick input { margin-top: 3px; }
+.empty { padding: 52px 24px; border: 1px dashed var(--line); border-radius: var(--radius); text-align: center; color: var(--muted); }
+.empty .btn { margin-top: 14px; }
+.drop { display: block; padding: 30px 24px; border: 1.5px dashed light-dark(#cfcfd6, #3b3c43); border-radius: var(--radius); text-align: center; cursor: pointer; }
+.drop:hover, .drop.over { border-color: var(--accent); background: var(--accent-soft); }
+.drop:focus-within { outline: 2px solid var(--accent); outline-offset: 2px; }
+.drop input { position: absolute; width: 1px !important; min-height: 0 !important; height: 1px; padding: 0 !important; opacity: 0; }
+.drop p { margin-top: 3px; font-size: 13px; color: var(--muted); }
+.seg { display: inline-flex; padding: 3px; border-radius: 10px; background: light-dark(#ececef, #101113); }
+.seg label { position: relative; padding: 5px 13px; border-radius: 8px; color: var(--muted); cursor: pointer; white-space: nowrap; }
+.seg label:has(:checked) { background: var(--surface); color: var(--text); font-weight: 600; box-shadow: var(--shadow); }
+.seg label:has(:focus-visible) { outline: 2px solid var(--accent); }
+.seg input { position: absolute; opacity: 0; pointer-events: none; }
+.setting { display: flex; align-items: center; justify-content: space-between; gap: 20px; padding: 16px 18px; }
+.setting + .setting { border-top: 1px solid var(--line); }
+.setting p { margin-top: 2px; font-size: 13px; color: var(--muted); }
+.composer h3 { margin-bottom: 10px; }
+.composer textarea { min-height: 38px; height: 38px; }
+.composer .row { margin-top: 10px; }
+.composer:not(:focus-within):has(textarea:placeholder-shown) :is(.row, .btn) { display: none; }
+.composer:is(:focus-within, :has(textarea:not(:placeholder-shown))) textarea { height: 88px; }
+.merge-bar { position: sticky; bottom: 20px; display: flex; justify-content: center; margin-top: 18px; pointer-events: none; }
+.merge-bar .btn { pointer-events: auto; box-shadow: 0 8px 24px rgb(0 0 0 / .18); }
+
+dialog { width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); padding: 24px; border: 1px solid var(--line); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgb(0 0 0 / .22); overflow-y: auto; }
+dialog.drawer { width: min(520px, 100vw); height: 100vh; max-height: 100vh; margin: 0 0 0 auto; border-radius: 0; border-width: 0 0 0 1px; }
+dialog::backdrop { background: rgb(10 10 14 / .34); }
+dialog h2 { margin-bottom: 14px; font-size: 18px; font-weight: 650; letter-spacing: -.01em; }
+dialog .actions { margin-top: 18px; }
+dialog .note { margin-left: 0; }
+details { margin-bottom: 13px; }
+summary { color: var(--muted); font-size: 13px; cursor: pointer; margin-bottom: 10px; }
+.versions { margin-top: 26px; padding-top: 18px; border-top: 1px solid var(--line); }
+.versions h3 { font-size: 14px; margin-bottom: 6px; }
+.version { padding: 11px 0; }
+.version + .version { border-top: 1px solid var(--line); }
+.diff { margin: 7px 0 0; padding: 9px 11px; border-radius: 8px; background: var(--bg); font: 12px/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; white-space: pre-wrap; }
 .diff .add { color: var(--ok); }
 .diff .del { color: var(--danger); }
+.toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); display: flex; align-items: center; gap: 14px; max-width: calc(100vw - 32px); padding: 10px 16px; border-radius: 11px; background: light-dark(#1f2024, #ededf0); color: light-dark(#fff, #18191b); box-shadow: 0 10px 30px rgb(0 0 0 / .24); border: 0; margin: 0; }
+.toast:not(:popover-open) { display: none; }
+.toast { inset: auto auto 24px 50%; }
+.toast button { padding: 0; border: 0; background: none; font-weight: 650; text-decoration: underline; text-underline-offset: 3px; }
+
+@media (hover: hover) {
+  .item[data-open] .icon-btn:not(.on) { opacity: 0; }
+  .item[data-open]:hover .icon-btn, .item[data-open]:focus-within .icon-btn { opacity: 1; }
+}
+@media (max-width: 780px) {
+  .app { display: block; }
+  .side { position: static; height: auto; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 10px; padding: 12px 16px 8px; }
+  .new { margin-left: auto; padding: 0 12px; }
+  nav { flex-direction: row; width: 100%; overflow-x: auto; }
+  .nav-label, .side-foot { display: none; }
+  .main { padding: 22px 16px 60px; }
+  .search { grid-template-columns: 1fr 1fr 1fr; }
+  .search-box { grid-column: 1 / -1; }
+  .pair { grid-template-columns: 1fr; }
+  .pair > div + div { border-left: 0; border-top: 1px solid var(--line); }
+  .setting, .item { flex-wrap: wrap; }
+  .item-body { flex: 1 1 160px; }
+}
+@media (prefers-reduced-motion: no-preference) {
+  dialog[open] { animation: rise .16s ease-out; }
+  dialog.drawer[open] { animation: slide .18s ease-out; }
+  @keyframes rise { from { opacity: 0; transform: translateY(8px); } }
+  @keyframes slide { from { transform: translateX(28px); opacity: 0; } }
+}
 </style>
 </head>
 <body>
-<div class="wrap">
-  <header>
+<svg hidden>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-about" viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.6"/><path d="M4.8 20c.7-3.8 3.5-5.8 7.2-5.8s6.5 2 7.2 5.8"/></symbol>
+  <symbol id="i-insights" viewBox="0 0 24 24"><path d="M9 17.5c0-2-3-3.5-3-7a6 6 0 0 1 12 0c0 3.5-3 5-3 7zM9.8 21h4.4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="m16 16 4.5 4.5"/></symbol>
+  <symbol id="i-documents" viewBox="0 0 24 24"><path d="M6 3.5h8l4.5 4.5v12.5H6zM14 3.5V8h4.5M9.2 13h6M9.2 16.5h4"/></symbol>
+  <symbol id="i-tidy" viewBox="0 0 24 24"><path d="M4 13.5 6.5 5h11l2.5 8.5V19H4zM4 13.5h4.5l1.5 2.5h4l1.5-2.5H20"/></symbol>
+  <symbol id="i-history" viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 7.5V12l3 2"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l.8 12.5h9.4L17.5 7M10.2 11v5M13.8 11v5"/></symbol>
+  <symbol id="i-clients" viewBox="0 0 24 24"><path d="M9 3.5V8M15 3.5V8M6.5 8h11v3.5a5.5 5.5 0 0 1-11 0zM12 17v3.5"/></symbol>
+  <symbol id="i-settings" viewBox="0 0 24 24"><path d="M4 7.5h9M17 7.5h3M4 16.5h3M11 16.5h9"/><circle cx="15" cy="7.5" r="2"/><circle cx="9" cy="16.5" r="2"/></symbol>
+  <symbol id="i-pin" viewBox="0 0 24 24"><path d="m12 4 2.4 5 5.5.700-4 3.8 1 5.5-4.9-2.7L7.1 19l1-5.5-4-3.8 5.5-.7z"/></symbol>
+  <symbol id="i-edit" viewBox="0 0 24 24"><path d="M5 19h3.5L19 8.5 15.5 5 5 15.5zM13 7.5l3.5 3.5"/></symbol>
+</svg>
+<div class="app">
+  <aside class="side">
     <div class="brand">
-      <span id="app-title">Gonlith</span>
-      <span id="status-pill" class="pill ok"></span>
-      <span id="counts-pill" class="pill"></span>
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7.5 3.5 16 2l3.5 5.5L18 21.5H6L4.5 10z" fill="currentColor"/><path d="M9 9.5h6M8.7 13h6.6" stroke="var(--side)" stroke-width="1.6" stroke-linecap="round"/></svg>
+      Gonlith
     </div>
-    <div class="header-right">
-      <button class="btn primary" id="btn-new"></button>
-      <button class="btn" id="btn-lang">EN</button>
-    </div>
-  </header>
-
-  <nav>
-    <button class="tab active" data-tab="about" id="tab-about"></button>
-    <button class="tab" data-tab="insights" id="tab-insights"></button>
-    <button class="tab" data-tab="tidy" id="tab-tidy"></button>
-    <button class="tab" data-tab="search" id="tab-search"></button>
-    <button class="tab" data-tab="trash" id="tab-trash"></button>
-    <button class="tab" data-tab="history" id="tab-history"></button>
-    <button class="tab" data-tab="documents" id="tab-documents"></button>
-    <button class="tab" data-tab="clients" id="tab-clients"></button>
-  </nav>
-
-  <section id="search-bar" class="filters" style="display:none">
-    <input type="search" id="q" />
-    <select id="f-space"></select>
-    <select id="f-category"></select>
-    <select id="f-origin"></select>
-    <button class="btn primary" id="btn-search"></button>
-  </section>
-
-  <main id="view"></main>
+    <button class="new" id="btn-new"><svg class="icon"><use href="#i-plus"/></svg><span data-t="new_memory"></span></button>
+    <nav id="nav"></nav>
+    <div class="side-foot" id="side-foot"></div>
+  </aside>
+  <main class="main">
+    <header class="page"><div><h1 id="page-title"></h1><p id="page-sub"></p></div><div id="page-action"></div></header>
+    <section id="search-bar" class="search" hidden>
+      <div class="search-box"><svg class="icon"><use href="#i-search"/></svg><input type="search" id="q" /></div>
+      <select id="f-space"></select>
+      <select id="f-category"></select>
+      <select id="f-origin"></select>
+    </section>
+    <div id="view"></div>
+  </main>
 </div>
-
-<div class="modal-backdrop" id="modal-backdrop">
-  <div class="modal" id="modal-body"></div>
-</div>
-<div class="toast" id="toast"></div>
+<dialog id="modal"><div id="modal-body"></div></dialog>
+<div class="toast" id="toast" popover="manual" role="status"></div>
 
 <script>
 const I18N = __GONLITH_I18N__;
-const DEFAULT_LOCALE = __GONLITH_LOCALE__;
+const PREFERENCES = __GONLITH_PREFERENCES__;
+const NAV = [
+  ["nav_mine", ["about", "insights", "search"]],
+  ["nav_manage", ["documents", "tidy", "history", "trash"]],
+  ["nav_app", ["clients", "settings"]],
+];
+const CATEGORIES = ["preference", "fact", "person", "project", "procedure", "event", "insight", "note"];
 const state = {
-  locale: DEFAULT_LOCALE in I18N ? DEFAULT_LOCALE : "ko",
+  preferences: PREFERENCES,
+  locale: "en",
   tab: "about",
   spaces: [],
   categories: [],
@@ -283,20 +260,44 @@ const state = {
   topic: "",
   picked: new Set(),
   pairs: [],
+  factsModel: "",
 };
 
+function applyPreferences() {
+  const { locale, theme } = state.preferences;
+  state.locale = locale in I18N ? locale : (navigator.language || "").toLowerCase().startsWith("ko") ? "ko" : "en";
+  document.documentElement.lang = state.locale;
+  if (theme === "auto") delete document.documentElement.dataset.theme;
+  else document.documentElement.dataset.theme = theme;
+}
+
 function t(key, vars = {}) {
-  const dict = I18N[state.locale] || I18N.ko;
-  let value = dict[key] || key;
-  for (const [k, v] of Object.entries(vars)) {
-    value = value.replace(`{${k}}`, String(v));
-  }
+  let value = I18N[state.locale][key] || key;
+  for (const [k, v] of Object.entries(vars)) value = value.replace(`{${k}}`, String(v));
   return value;
 }
 
 function catLabel(cat) {
-  const dict = I18N[state.locale] || I18N.ko;
-  return (dict.categories && dict.categories[cat]) || cat;
+  return I18N[state.locale].categories[cat] || cat;
+}
+
+function spaceLabel(space) {
+  return space === "personal" ? t("space_personal") : space;
+}
+
+function spaceValue(id) {
+  const typed = el(id).value.trim();
+  return !typed || typed === t("space_personal") ? "personal" : typed;
+}
+
+function whoLabel(entry) {
+  if (["web-ui", "mcp-app"].includes(entry.client)) return t("who_screen");
+  return entry.client || t(entry.writer === "human" ? "who_you" : "who_ai");
+}
+
+function day(iso, options = { year: "numeric", month: "short", day: "numeric" }) {
+  const date = new Date(/^\d{4}-\d{2}-\d{2}$/.test(iso) ? `${iso}T00:00` : iso || "");
+  return Number.isNaN(date.getTime()) ? "" : new Intl.DateTimeFormat(state.locale, options).format(date);
 }
 
 function esc(value) {
@@ -307,13 +308,33 @@ function esc(value) {
     .replace(/"/g, "&quot;");
 }
 
-function showToast(msg) {
-  const el = document.getElementById("toast");
-  el.textContent = msg;
-  el.style.display = "block";
-  clearTimeout(showToast._timer);
-  showToast._timer = setTimeout(() => { el.style.display = "none"; }, 2200);
+const el = (id) => document.getElementById(id);
+const icon = (name) => `<svg class="icon" aria-hidden="true"><use href="#i-${name}"/></svg>`;
+const button = (act, label, attrs = "", kind = "") => `<button class="btn ${kind}" data-act="${act}" ${attrs}>${esc(label)}</button>`;
+const iconButton = (act, name, label, attrs = "", on = false) =>
+  `<button class="icon-btn ${on ? "on" : ""}" data-act="${act}" ${attrs} title="${esc(label)}" aria-label="${esc(label)}">${icon(name)}</button>`;
+const meta = (parts) => `<div class="meta">${parts.filter(Boolean).map((part) => `<span>${part}</span>`).join("")}</div>`;
+const section = (title, count, body) => `<section class="group"><h2>${esc(title)}${count == null ? "" : ` <span>${count}</span>`}</h2>${body}</section>`;
+const empty = (text, extra = "") => `<div class="empty">${esc(text)}${extra ? `<div>${extra}</div>` : ""}</div>`;
+const field = (label, control) => `<label class="field"><span>${esc(label)}</span>${control}</label>`;
+
+function showToast(message, undo) {
+  const toast = el("toast");
+  toast.innerHTML = `<span>${esc(message)}</span>${undo ? `<button>${esc(t("undo"))}</button>` : ""}`;
+  if (undo) toast.querySelector("button").onclick = guarded(async () => { toast.hidePopover(); await undo(); });
+  if (toast.matches(":popover-open")) toast.hidePopover();
+  toast.showPopover();
+  clearTimeout(showToast.timer);
+  showToast.timer = setTimeout(() => { if (toast.matches(":popover-open")) toast.hidePopover(); }, undo ? 6000 : 2800);
 }
+
+const guarded = (work) => async (...args) => {
+  try {
+    await work(...args);
+  } catch (err) {
+    showToast(t("failed", { message: err.message }));
+  }
+};
 
 const isAppsHost = window.parent !== window && !window.location.origin.startsWith("http://127.0.0.1") && !window.location.origin.startsWith("http://localhost");
 let rpcId = 1;
@@ -381,6 +402,7 @@ async function api(action, payload = {}) {
     enable_semantic: ["POST", "/api/semantic"],
     disable_semantic: ["DELETE", "/api/semantic"],
     documents: ["GET", "/api/documents"],
+    preferences: ["PUT", "/api/preferences"],
     ingest_url: ["POST", "/api/documents/url"],
     resolve_problem: ["POST", `/api/documents/problems/${payload.problem_id}/resolve`],
     watch_folders: ["GET", "/api/watch-folders"],
@@ -413,101 +435,139 @@ async function api(action, payload = {}) {
 function updateHeader(status) {
   if (!status) return;
   state.status = status;
-  const pill = document.getElementById("status-pill");
-  pill.textContent = status.integrity_ok ? t("status_ok") : t("status_warn");
-  pill.className = `pill ${status.integrity_ok ? "ok" : "warn"}`;
-  document.getElementById("counts-pill").textContent =
-    `${t("active_count", { count: status.active })} · ${t("trash_count", { count: status.archived })}`;
+  const foot = el("side-foot");
+  foot.className = `side-foot ${status.integrity_ok ? "" : "warn"}`;
+  foot.innerHTML = `<b>${esc(t(status.integrity_ok ? "status_ok" : "status_warn"))}</b>${esc(t("active_count", { count: status.active }))}`;
 }
 
-function applyLocale() {
-  document.documentElement.lang = state.locale;
-  document.getElementById("app-title").textContent = t("app_title");
-  document.getElementById("btn-new").textContent = t("new_memory");
-  document.getElementById("btn-lang").textContent = state.locale === "ko" ? "EN" : "한국어";
-  document.getElementById("tab-about").textContent = t("tab_about");
-  document.getElementById("tab-insights").textContent = t("tab_insights");
-  document.getElementById("tab-tidy").textContent = t("tab_tidy");
-  document.getElementById("tab-search").textContent = t("tab_search");
-  document.getElementById("tab-trash").textContent = t("tab_trash");
-  document.getElementById("tab-history").textContent = t("tab_history");
-  document.getElementById("tab-documents").textContent = t("tab_documents");
-  document.getElementById("tab-clients").textContent = t("tab_clients");
-  document.getElementById("q").placeholder = t("search_placeholder");
-  document.getElementById("btn-search").textContent = t("search_button");
-  if (state.status) updateHeader(state.status);
+function renderShell() {
+  document.querySelectorAll("[data-t]").forEach((node) => { node.textContent = t(node.dataset.t); });
+  el("nav").innerHTML = NAV.map(([label, tabs]) => `<div class="nav-label">${esc(t(label))}</div>` + tabs.map((tab) =>
+    `<button class="tab ${tab === state.tab ? "active" : ""}" data-tab="${tab}" ${tab === state.tab ? 'aria-current="page"' : ""}>${icon(tab)}${esc(t(`tab_${tab}`))}</button>`).join("")).join("");
+  const nav = el("nav");
+  nav.scrollLeft = nav.querySelector(".active").offsetLeft - nav.offsetLeft - 16;
+  el("page-title").textContent = t(`tab_${state.tab}`);
+  el("page-sub").textContent = t(`sub_${state.tab}`);
+  el("page-action").innerHTML = "";
+  el("search-bar").hidden = state.tab !== "search";
+  el("q").placeholder = t("search_placeholder");
+  updateHeader(state.status);
   renderFilters();
 }
 
 function renderFilters() {
-  const spaceSel = document.getElementById("f-space");
-  const curSpace = spaceSel.value;
-  spaceSel.innerHTML = `<option value="">${esc(t("all_spaces"))}</option>` +
-    state.spaces.map((s) => `<option value="${esc(s)}">${esc(s)}</option>`).join("");
-  spaceSel.value = curSpace;
-
-  const catSel = document.getElementById("f-category");
-  const curCat = catSel.value;
-  catSel.innerHTML = `<option value="">${esc(t("all_categories"))}</option>` +
-    state.categories.map((c) => `<option value="${esc(c)}">${esc(catLabel(c))}</option>`).join("");
-  catSel.value = curCat;
-
-  const orgSel = document.getElementById("f-origin");
-  const curOrg = orgSel.value;
-  orgSel.innerHTML = `<option value="">${esc(t("all_origins"))}</option>` +
-    `<option value="own">${esc(t("origin_own"))}</option>` +
-    `<option value="external">${esc(t("origin_external"))}</option>`;
-  orgSel.value = curOrg;
+  const fill = (id, label, options) => {
+    const select = el(id);
+    const current = select.value;
+    select.setAttribute("aria-label", label);
+    select.innerHTML = `<option value="">${esc(label)}</option>` + options.map(([value, text]) => `<option value="${esc(value)}">${esc(text)}</option>`).join("");
+    select.value = current;
+  };
+  fill("f-space", t("all_spaces"), state.spaces.map((space) => [space, spaceLabel(space)]));
+  fill("f-category", t("all_categories"), state.categories.map((cat) => [cat, catLabel(cat)]));
+  fill("f-origin", t("all_origins"), [["own", t("origin_own")], ["external", t("origin_external")]]);
 }
 
-function renderCard(item, isTrash = false) {
-  const badges = [
-    `<span class="pill">#${item.id}</span>`,
-    `<span class="pill">${esc(catLabel(item.category))}</span>`,
-    `<span class="pill">${esc(item.space)}</span>`,
-  ];
-  if (item.pinned) badges.push(`<span class="pill accent">${esc(t("pinned_badge"))}</span>`);
-  if (item.origin === "external") badges.push(`<span class="pill ext">${esc(t("external_badge"))}</span>`);
-  const tags = (item.tags || []).map((tag) => `<span class="pill">#${esc(tag)}</span>`).join("");
-  const who = [item.client || item.writer, (item.updated_at || item.recorded_at || "").slice(0, 10)].filter(Boolean).join(" · ");
+function renderItem(item, { isTrash = false, grouped = false } = {}) {
+  const id = `data-id="${item.id}"`;
   const actions = isTrash
-    ? `<button class="btn primary" data-act="restore" data-id="${item.id}">${esc(t("restore"))}</button>`
-    : `<button class="btn" data-act="pin" data-id="${item.id}" data-pinned="${item.pinned ? "1" : "0"}">${esc(item.pinned ? t("unpin") : t("pin"))}</button>
-       <button class="btn" data-act="edit" data-id="${item.id}">${esc(t("edit"))}</button>
-       <button class="btn danger" data-act="trash" data-id="${item.id}">${esc(t("trash"))}</button>`;
+    ? button("restore", t("restore"), id)
+    : iconButton("pin", "pin", t(item.pinned ? "unpin" : "pin"), `${id} data-pinned="${item.pinned ? 1 : 0}"`, item.pinned) +
+      iconButton("edit", "edit", t("edit"), id) + iconButton("trash", "trash", t("trash"), id);
   return `
-    <article class="card">
-      <div class="card-top">
-        <div class="meta">${badges.join("")}${tags}</div>
-        <div class="meta">${esc(who)}</div>
+    <article class="item" ${isTrash ? "" : `data-open="${item.id}"`}>
+      <div class="item-body">
+        <div class="content">${esc(item.content)}</div>
+        ${meta([
+          item.origin === "external" ? `<span class="tag-warn">${esc(t("external_badge"))}</span>` : "",
+          grouped ? "" : esc(catLabel(item.category)),
+          grouped ? "" : esc(spaceLabel(item.space)),
+          (item.tags || []).map((tag) => `#${esc(tag)}`).join(" "),
+          esc(whoLabel(item)),
+          esc(day(item.updated_at || item.recorded_at)),
+        ])}
       </div>
-      <div class="content">${esc(item.content)}</div>
-      <div class="actions">${actions}</div>
+      <div class="item-actions">${actions}</div>
     </article>`;
+}
+
+const list = (rows) => `<div class="list">${rows.join("")}</div>`;
+
+async function renderAbout(view) {
+  const data = await api("about_me");
+  updateHeader(data.status);
+  const cats = Object.keys(data.categories || {}).sort((a, b) => CATEGORIES.indexOf(a) - CATEGORIES.indexOf(b));
+  view.innerHTML = cats.length
+    ? cats.map((cat) => section(catLabel(cat), data.categories[cat].length, list(data.categories[cat].map((item) => renderItem(item, { grouped: true }))))).join("")
+    : empty(t("empty_about"), button("new", t("new_memory"), "", "primary"));
+}
+
+async function renderSearch(view) {
+  const data = await api("list", {
+    status: "active",
+    query: el("q").value,
+    space: el("f-space").value,
+    category: el("f-category").value,
+    origin: el("f-origin").value,
+  });
+  state.spaces = data.spaces || [];
+  state.categories = data.categories || [];
+  renderFilters();
+  updateHeader(data.status);
+  view.innerHTML = data.items.length ? list(data.items.map((item) => renderItem(item))) : empty(t("empty_search"));
+}
+
+async function renderTrash(view) {
+  const data = await api("list", { status: "archived" });
+  updateHeader(data.status);
+  view.innerHTML = data.items.length ? list(data.items.map((item) => renderItem(item, { isTrash: true }))) : empty(t("empty_trash"));
+}
+
+async function renderHistory(view) {
+  const data = await api("history");
+  updateHeader(data.status);
+  const days = new Map();
+  for (const event of data.events) {
+    const label = day(event.recorded_at, { month: "long", day: "numeric", weekday: "long" });
+    days.set(label, [...(days.get(label) || []), event]);
+  }
+  view.innerHTML = days.size
+    ? [...days].map(([label, events]) => section(label, null, list(events.map((event) => `
+        <article class="item">
+          <div class="item-body">
+            <div class="content">${esc(event.preview || `#${event.target}`)}</div>
+            ${meta([
+              `<b class="strong">${esc(t(`event_${event.kind}`))}</b>`,
+              esc(spaceLabel(event.space)),
+              esc(whoLabel(event)),
+              esc(day(event.recorded_at, { hour: "numeric", minute: "2-digit" })),
+            ])}
+          </div>
+          <div class="item-actions">${button("undo", t("undo"), `data-position="${event.position}"`, "quiet")}</div>
+        </article>`)))).join("")
+    : empty(t("empty_history"));
 }
 
 function renderInsight(item) {
   const [head, ...rest] = item.content.split("\n");
-  const tags = item.tags.map((tag) => `<button class="pill" data-act="topic" data-topic="${esc(tag)}">#${esc(tag)}</button>`).join("");
   const sources = item.sources
     .filter((source) => !item.merged_from.includes(source.id))
-    .map((source) => `<button class="btn" data-act="source" data-kind="${source.kind}" data-id="${source.id}">${esc(source.title)}</button>`)
-    .join("");
-  const unmerge = item.merged_from.length
-    ? `<button class="btn" data-act="unmerge" data-id="${item.id}">${esc(t("insight_unmerge", { count: item.merged_from.length }))}</button>`
-    : "";
+    .map((source) => `<button data-act="source" data-kind="${source.kind}" data-id="${source.id}">${esc(source.title)}</button>`);
+  const id = `data-id="${item.id}"`;
   return `
-    <article class="card">
-      <div class="card-top">
-        <label class="meta"><input type="checkbox" data-pick="${item.id}" ${state.picked.has(item.id) ? "checked" : ""} /><strong class="content">${esc(head)}</strong></label>
-        <div class="meta"><span class="pill">${esc(item.space)}</span>${item.pinned ? `<span class="pill accent">${esc(t("pinned_badge"))}</span>` : ""}${tags}</div>
+    <article class="item" data-open="${item.id}">
+      <input type="checkbox" data-pick="${item.id}" aria-label="${esc(t("insight_pick"))}" ${state.picked.has(item.id) ? "checked" : ""} />
+      <div class="item-body">
+        <div class="content strong">${esc(head)}</div>
+        ${rest.length ? `<div class="content">${esc(rest.join("\n"))}</div>` : ""}
+        ${meta([
+          esc(spaceLabel(item.space)),
+          ...item.tags.map((tag) => `<button data-act="topic" data-topic="${esc(tag)}">#${esc(tag)}</button>`),
+          sources.length ? `${esc(t("insight_sources"))}: ${sources.join(", ")}` : "",
+          item.merged_from.length ? `<button data-act="unmerge" ${id}>${esc(t("insight_unmerge", { count: item.merged_from.length }))}</button>` : "",
+        ])}
       </div>
-      ${rest.length ? `<div class="content">${esc(rest.join("\n"))}</div>` : ""}
-      ${sources ? `<div class="meta">${esc(t("insight_sources"))} ${sources}</div>` : ""}
-      <div class="actions">${unmerge}
-        <button class="btn" data-act="edit" data-id="${item.id}">${esc(t("edit"))}</button>
-        <button class="btn danger" data-act="trash" data-id="${item.id}">${esc(t("trash"))}</button>
-      </div>
+      <div class="item-actions">${iconButton("edit", "edit", t("edit"), id)}${iconButton("trash", "trash", t("trash"), id)}</div>
     </article>`;
 }
 
@@ -518,724 +578,489 @@ async function renderInsights(view) {
   state.picked = new Set([...state.picked].filter((id) => known.has(id)));
   if (!data.topics.some((entry) => entry.topic === state.topic)) state.topic = "";
   const shown = state.topic ? data.items.filter((item) => item.tags.includes(state.topic)) : data.items;
-  const chips = [{ topic: "", count: data.items.length }, ...data.topics].map((entry) => `
-    <button class="btn ${entry.topic === state.topic ? "primary" : ""}" data-act="topic" data-topic="${esc(entry.topic)}">${esc(entry.topic || t("insight_all_topics"))} (${entry.count})</button>`).join("");
+  const chips = [{ topic: "", count: data.items.length }, ...data.topics].map((entry) =>
+    `<button class="chip ${entry.topic === state.topic ? "active" : ""}" data-act="topic" data-topic="${esc(entry.topic)}">${esc(entry.topic || t("insight_all_topics"))} ${entry.count}</button>`).join("");
   const briefs = data.briefs.map((brief) => `
-    <article class="card">
-      <div class="card-top">
-        <div class="meta"><span class="pill">${esc(brief.space)}</span>${brief.stale_sources.length ? `<span class="pill warn">${esc(t("insight_stale", { count: brief.stale_sources.length }))}</span>` : ""}</div>
-        <div class="actions">
-          <button class="btn" data-act="edit" data-id="${brief.id}">${esc(t("edit"))}</button>
-          <button class="btn danger" data-act="trash" data-id="${brief.id}">${esc(t("trash"))}</button>
-        </div>
-      </div>
-      <div class="content">${esc(brief.content)}</div>
-    </article>`).join("");
+    <article class="item" data-open="${brief.id}">
+      <div class="item-body"><div class="content">${esc(brief.content)}</div>${meta([
+        esc(spaceLabel(brief.space)),
+        brief.stale_sources.length ? `<span class="tag-warn">${esc(t("insight_stale", { count: brief.stale_sources.length }))}</span>` : "",
+      ])}</div>
+      <div class="item-actions">${iconButton("edit", "edit", t("edit"), `data-id="${brief.id}"`)}${iconButton("trash", "trash", t("trash"), `data-id="${brief.id}"`)}</div>
+    </article>`);
   view.innerHTML = `
-    <section class="card" style="margin-bottom:14px">
-      <div class="field"><label>${esc(t("insight_new_label"))}</label><textarea id="i-content" placeholder="${esc(t("insight_new_placeholder"))}"></textarea></div>
+    <section class="panel">
+      <h3>${esc(t("insight_start"))}</h3>
+      <p class="note" style="margin:2px 0 12px">${esc(t("insight_start_about"))}</p>
+      <div class="bar" style="margin:0"><input id="i-start" aria-label="${esc(t("insight_start"))}" placeholder="${esc(t("insight_start_placeholder"))}" /><button class="btn primary" id="i-start-btn">${esc(t("insight_start_find"))}</button></div>
+    </section>
+    <section class="panel composer">
+      <h3>${esc(t("insight_new_label"))}</h3>
+      <textarea id="i-content" aria-label="${esc(t("insight_new_label"))}" placeholder="${esc(t("insight_new_placeholder"))}"></textarea>
       <div class="row">
-        <div class="field"><label>${esc(t("insight_topics_label"))}</label><input id="i-tags" list="i-topics" /></div>
-        <div class="field"><label>${esc(t("field_space"))}</label><input id="i-space" list="i-spaces" value="${esc(data.spaces.includes("personal") ? "personal" : data.spaces[0])}" /></div>
+        ${field(t("insight_topics_label"), '<input id="i-tags" list="i-topics" />')}
+        ${field(t("field_space"), `<input id="i-space" list="i-spaces" value="${esc(t("space_personal"))}" />`)}
       </div>
       <datalist id="i-topics">${data.topics.map((entry) => `<option value="${esc(entry.topic)}"></option>`).join("")}</datalist>
-      <datalist id="i-spaces">${data.spaces.map((space) => `<option value="${esc(space)}"></option>`).join("")}</datalist>
-      <div class="actions"><button class="btn primary" id="i-save">${esc(t("insight_save"))}</button></div>
+      <datalist id="i-spaces">${data.spaces.map((space) => `<option value="${esc(spaceLabel(space))}"></option>`).join("")}</datalist>
+      <button class="btn" id="i-save">${esc(t("insight_save"))}</button>
     </section>
-    <section class="filters">
-      <input type="search" id="i-start" placeholder="${esc(t("insight_start_placeholder"))}" />
-      <button class="btn primary" id="i-start-btn">${esc(t("insight_start"))}</button>
-      <button class="btn" id="i-merge" ${state.picked.size < 2 ? "disabled" : ""}>${esc(t("insight_merge", { count: state.picked.size }))}</button>
-    </section>
-    ${data.items.length ? `<div class="filters">${chips}</div><div class="grid">${shown.map(renderInsight).join("")}</div>` : `<div class="empty">${esc(t("insight_empty"))}</div>`}
-    ${briefs ? `<section class="group" style="margin-top:18px"><h3>${esc(t("insight_briefs"))}</h3><div class="grid">${briefs}</div></section>` : ""}`;
-  const guarded = (work) => async () => {
-    try { await work(); } catch (err) { showToast(err.message); }
+    <div style="height:26px"></div>
+    ${data.items.length ? `<div class="chips">${chips}</div>${list(shown.map(renderInsight))}` : empty(t("insight_empty"))}
+    ${briefs.length ? section(t("insight_briefs"), briefs.length, list(briefs)) : ""}
+    <div class="merge-bar"><button class="btn primary" id="i-merge" hidden></button></div>`;
+  const merge = el("i-merge");
+  const showMerge = () => {
+    merge.hidden = state.picked.size < 2;
+    merge.textContent = t("insight_merge", { count: state.picked.size });
   };
+  showMerge();
   view.querySelectorAll("[data-pick]").forEach((box) => {
     box.onchange = () => {
-      const id = Number(box.dataset.pick);
-      if (box.checked) state.picked.add(id); else state.picked.delete(id);
-      const merge = document.getElementById("i-merge");
-      merge.disabled = state.picked.size < 2;
-      merge.textContent = t("insight_merge", { count: state.picked.size });
+      state.picked[box.checked ? "add" : "delete"](Number(box.dataset.pick));
+      showMerge();
     };
   });
-  document.getElementById("i-save").onclick = guarded(async () => {
-    await api("create", {
-      content: document.getElementById("i-content").value.trim(),
-      category: "insight",
-      space: document.getElementById("i-space").value.trim(),
-      tags: splitTags("i-tags"),
-    });
+  el("i-save").onclick = guarded(async () => {
+    const content = el("i-content").value.trim();
+    if (!content) return el("i-content").focus();
+    await api("create", { content, category: "insight", space: spaceValue("i-space"), tags: splitTags("i-tags") });
     showToast(t("saved_ok"));
     await renderView();
   });
-  const start = guarded(() => openStartModal(document.getElementById("i-start").value.trim()));
-  document.getElementById("i-start-btn").onclick = start;
-  document.getElementById("i-start").onkeydown = (e) => { if (e.key === "Enter") start(); };
-  document.getElementById("i-merge").onclick = guarded(async () => openMergeModal(data.items.filter((item) => state.picked.has(item.id))));
+  const start = guarded(() => openStartModal(el("i-start").value.trim()));
+  el("i-start-btn").onclick = start;
+  el("i-start").onkeydown = (event) => { if (event.key === "Enter" && !event.isComposing) start(); };
+  merge.onclick = guarded(async () => openMergeModal(data.items.filter((item) => state.picked.has(item.id))));
 }
 
 function splitTags(id) {
-  return document.getElementById(id).value.split(",").map((tag) => tag.trim()).filter(Boolean);
+  return el(id).value.split(",").map((tag) => tag.trim()).filter(Boolean);
+}
+
+function openModal(html, drawer = false) {
+  const dialog = el("modal");
+  el("modal-body").innerHTML = html;
+  dialog.classList.toggle("drawer", drawer);
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  const cancel = el("d-cancel");
+  if (cancel) cancel.onclick = closeModal;
+  return el("modal-body");
+}
+
+function closeModal() {
+  el("modal").close();
 }
 
 async function openStartModal(topic) {
-  if (!topic) return;
+  if (!topic) return el("i-start").focus();
   const found = await api("related_insights", { topic });
   const rows = found.items.map((item) => `
-    <label class="version-item" style="display:block">
-      <input type="checkbox" data-choose="${item.id}" ${item.suggested ? "checked" : ""} /> ${esc(item.content.split("\n")[0])}
-      <span class="pill">${esc(item.space)}</span>
-    </label>`).join("");
-  const modal = document.getElementById("modal-body");
-  modal.innerHTML = `
+    <label class="pick"><input type="checkbox" data-choose="${item.id}" ${item.suggested ? "checked" : ""} /><span>${esc(item.content.split("\n")[0])}${meta([esc(spaceLabel(item.space))])}</span></label>`).join("");
+  const modal = openModal(`
     <h2>${esc(t("insight_start_title", { topic }))}</h2>
-    <div class="meta">${esc(t(found.items.length ? "insight_start_hint" : "insight_start_none"))}${found.ranking === "keyword" ? ` ${esc(t("insight_semantic_hint"))}` : ""}</div>
+    <p class="note">${esc(t(found.items.length ? "insight_start_hint" : "insight_start_none"))}${found.ranking === "keyword" ? ` ${esc(t("insight_semantic_hint"))}` : ""}</p>
     ${rows}
-    <div class="field"><label>${esc(t("insight_start_space"))}</label><input id="s-space" value="${esc(topic)}" /></div>
+    ${found.items.length ? `<div style="height:12px"></div>${field(t("insight_start_space"), `<input id="s-space" value="${esc(topic)}" />`)}` : ""}
     <div class="actions">
       ${found.items.length ? `<button class="btn primary" id="s-save">${esc(t("insight_start_save"))}</button>` : ""}
-      <button class="btn" id="s-cancel">${esc(t("cancel"))}</button>
-    </div>`;
-  document.getElementById("modal-backdrop").classList.add("open");
-  document.getElementById("s-cancel").onclick = closeModal;
-  const save = document.getElementById("s-save");
-  if (save) save.onclick = async () => {
-    try {
-      const ids = [...modal.querySelectorAll("[data-choose]")].filter((box) => box.checked).map((box) => Number(box.dataset.choose));
-      await api("start_insights", { topic, ids, space: document.getElementById("s-space").value.trim() });
-      closeModal();
-      showToast(t("insight_start_ok"));
-      await renderView();
-    } catch (err) {
-      showToast(err.message);
-    }
-  };
+      <button class="btn" id="d-cancel">${esc(t("cancel"))}</button>
+    </div>`);
+  const save = el("s-save");
+  if (save) save.onclick = guarded(async () => {
+    const ids = [...modal.querySelectorAll("[data-choose]:checked")].map((box) => Number(box.dataset.choose));
+    if (!ids.length) return showToast(t("insight_start_hint"));
+    await api("start_insights", { topic, ids, space: spaceValue("s-space"), locale: state.locale });
+    closeModal();
+    showToast(t("insight_start_ok"));
+    await renderView();
+  });
 }
 
 function openMergeModal(items) {
-  const modal = document.getElementById("modal-body");
-  modal.innerHTML = `
+  openModal(`
     <h2>${esc(t("insight_merge_title"))}</h2>
-    <div class="meta">${esc(t("insight_merge_hint"))}</div>
-    ${items.map((item) => `<div class="version-item"><span class="pill">${esc(item.space)}</span><div class="content">${esc(item.content)}</div></div>`).join("")}
-    <div class="field"><label>${esc(t("insight_merge_result"))}</label><textarea id="g-content">${esc(items.map((item) => item.content).join("\n"))}</textarea></div>
+    <p class="note">${esc(t("insight_merge_hint"))}</p>
+    ${field(t("insight_merge_result"), `<textarea id="g-content" rows="7">${esc(items.map((item) => item.content).join("\n"))}</textarea>`)}
     <div class="row">
-      <div class="field"><label>${esc(t("insight_topics_label"))}</label><input id="g-tags" value="${esc([...new Set(items.flatMap((item) => item.tags))].join(", "))}" /></div>
-      <div class="field"><label>${esc(t("field_space"))}</label><input id="g-space" value="${esc(items[0].space)}" /></div>
+      ${field(t("insight_topics_label"), `<input id="g-tags" value="${esc([...new Set(items.flatMap((item) => item.tags))].join(", "))}" />`)}
+      ${field(t("field_space"), `<input id="g-space" value="${esc(spaceLabel(items[0].space))}" />`)}
     </div>
-    <div class="actions">
-      <button class="btn primary" id="g-save">${esc(t("insight_merge_save"))}</button>
-      <button class="btn" id="g-cancel">${esc(t("cancel"))}</button>
-    </div>`;
-  document.getElementById("modal-backdrop").classList.add("open");
-  document.getElementById("g-cancel").onclick = closeModal;
-  document.getElementById("g-save").onclick = async () => {
-    try {
-      await api("merge", {
-        ids: items.map((item) => item.id),
-        content: document.getElementById("g-content").value.trim(),
-        space: document.getElementById("g-space").value.trim(),
-        tags: splitTags("g-tags"),
-      });
-      state.picked.clear();
-      closeModal();
-      showToast(t("insight_merge_ok"));
-      await renderView();
-    } catch (err) {
-      showToast(err.message);
-    }
-  };
+    <div class="actions"><button class="btn primary" id="g-save">${esc(t("insight_merge_save"))}</button><button class="btn" id="d-cancel">${esc(t("cancel"))}</button></div>`);
+  el("g-save").onclick = guarded(async () => {
+    await api("merge", {
+      ids: items.map((item) => item.id),
+      content: el("g-content").value.trim(),
+      space: spaceValue("g-space"),
+      tags: splitTags("g-tags"),
+    });
+    state.picked.clear();
+    closeModal();
+    showToast(t("insight_merge_ok"));
+    await renderView();
+  });
 }
 
 async function renderTidy(view) {
   const data = await api("suggestions");
   updateHeader(data.status);
-  const keep = (key, label) => `<button class="btn" data-act="keep_suggestion" data-key="${key}">${esc(label)}</button>`;
-  const side = (label, item) => `
-    <div class="version-item">
-      <div class="meta"><span class="pill">${esc(label)}</span><span class="pill">${esc(item.space)}</span>${item.pinned ? `<span class="pill accent">${esc(t("pinned_badge"))}</span>` : ""}<span>${esc(item.updated_at.slice(0, 10))}</span></div>
-      <div class="content">${esc(item.content)}</div>
-    </div>`;
+  const keep = (key, label) => button("keep_suggestion", label, `data-key="${key}"`);
+  const side = (label, item) => `<div><h3>${esc(label)}</h3><div class="content">${esc(item.content)}</div>${meta([item.pinned ? esc(t("pinned_badge")) : "", esc(spaceLabel(item.space)), esc(day(item.updated_at))])}</div>`;
   const similar = data.similar.map((pair, index) => `
-    <article class="card">
-      ${side(t("tidy_older"), pair.older)}${side(t("tidy_newer"), pair.newer)}
+    <article class="panel">
+      <div class="pair">${side(t("tidy_older"), pair.older)}${side(t("tidy_newer"), pair.newer)}</div>
       <div class="actions">
-        <button class="btn primary" data-act="tidy_merge" data-index="${index}">${esc(t("tidy_merge"))}</button>
-        <button class="btn" data-act="tidy_newer" data-id="${pair.older.id}" data-newer="${pair.newer.id}">${esc(t("tidy_keep_newer"))}</button>
+        ${button("tidy_merge", t("tidy_merge"), `data-index="${index}"`, "primary")}
+        ${button("tidy_newer", t("tidy_keep_newer"), `data-id="${pair.older.id}" data-newer="${pair.newer.id}"`)}
         ${keep(pair.key, t("tidy_keep_both"))}
       </div>
     </article>`).join("");
   const expired = data.expired.map((entry) => `
-    <article class="card">
-      <div class="meta"><span class="pill warn">${esc(t("tidy_expired_on", { date: entry.item.valid_to.slice(0, 10) }))}</span><span class="pill">${esc(entry.item.space)}</span></div>
-      <div class="content">${esc(entry.item.content)}</div>
-      <div class="actions">
-        <button class="btn primary" data-act="trash" data-id="${entry.item.id}">${esc(t("trash"))}</button>
-        ${keep(entry.key, t("tidy_keep"))}
-      </div>
-    </article>`).join("");
+    <article class="item">
+      <div class="item-body"><div class="content">${esc(entry.item.content)}</div>${meta([`<span class="tag-warn">${esc(t("tidy_expired_on", { date: day(entry.item.valid_to) || entry.item.valid_to }))}</span>`, esc(spaceLabel(entry.item.space))])}</div>
+      <div class="item-actions" style="gap:8px">${button("trash", t("trash"), `data-id="${entry.item.id}"`)}${keep(entry.key, t("tidy_keep"))}</div>
+    </article>`);
   const facts = isAppsHost ? "" : data.facts.map((group) => `
-    <article class="card" data-facts="${group.document}">
-      <div class="meta"><strong>${esc(group.title)}</strong><span class="pill">${esc(group.space)}</span></div>
-      ${group.facts.map((fact) => `<label class="content" style="display:block"><input type="checkbox" value="${fact.id}" checked /> ${esc(fact.content)}</label>`).join("")}
-      <div class="actions">
-        <button class="btn primary" data-act="save_facts" data-id="${group.document}">${esc(t("facts_save"))}</button>
-        <button class="btn" data-act="drop_facts" data-id="${group.document}">${esc(t("facts_drop"))}</button>
-        <button class="btn" data-act="source" data-kind="document" data-id="${group.document}">${esc(t("facts_source"))}</button>
+    <article class="panel" data-facts="${group.document}">
+      <div class="panel-head"><h3>${esc(group.title)}</h3>${button("source", t("facts_source"), `data-kind="document" data-id="${group.document}"`, "quiet")}</div>
+      ${group.facts.map((fact) => `<label class="pick"><input type="checkbox" value="${fact.id}" checked /><span>${esc(fact.content)}</span></label>`).join("")}
+      <div class="actions" style="margin-top:12px">
+        ${button("save_facts", t("facts_save"), `data-id="${group.document}"`, "primary")}
+        ${button("drop_facts", t("facts_drop"), `data-id="${group.document}"`)}
       </div>
     </article>`).join("");
   const notes = [];
-  if (facts) notes.push(t("facts_hint"));
   if (!data.meaning.enabled) notes.push(t("tidy_needs_meaning"));
   if (data.meaning.waiting) notes.push(t("tidy_waiting", { count: data.meaning.waiting }));
   if (data.meaning.skipped) notes.push(t("tidy_skipped", { count: data.meaning.skipped }));
   if (data.similar_total > data.similar.length) notes.push(t("tidy_more", { count: data.similar_total - data.similar.length }));
   view.innerHTML = `
-    ${notes.map((note) => `<div class="meta" style="margin-bottom:10px">${esc(note)}</div>`).join("")}
-    ${facts ? `<section class="group"><h3>${esc(t("facts_title"))}</h3><div class="grid">${facts}</div></section>` : ""}
-    ${similar ? `<section class="group"><h3>${esc(t("tidy_similar"))} (${data.similar_total})</h3><div class="grid">${similar}</div></section>` : ""}
-    ${expired ? `<section class="group"><h3>${esc(t("tidy_expired"))} (${data.expired.length})</h3><div class="grid">${expired}</div></section>` : ""}
-    ${facts || similar || expired ? "" : `<div class="empty">${esc(t("tidy_empty"))}</div>`}`;
+    ${notes.map((note) => `<p class="note">${esc(note)}</p>`).join("")}
+    ${facts ? section(t("facts_title"), null, `<p class="note">${esc(t("facts_hint"))}</p>${facts}`) : ""}
+    ${similar ? section(t("tidy_similar"), data.similar_total, similar) : ""}
+    ${expired.length ? section(t("tidy_expired"), expired.length, list(expired)) : ""}
+    ${facts || similar || expired.length ? "" : empty(t("tidy_empty"))}`;
   state.pairs = data.similar;
 }
 
 async function openFactsModal(id) {
   const { models, run } = await api("facts", { models: 1 });
-  const modal = document.getElementById("modal-body");
-  const options = models.map((name) => `<option ${name === state.factsModel ? "selected" : ""}>${esc(name)}</option>`).join("");
-  modal.innerHTML = `
+  openModal(`
     <h2>${esc(t("facts_extract"))}</h2>
-    <div class="content">${esc(t(models.length ? "facts_choose" : "facts_no_model"))}</div>
-    ${models.length ? `<select id="facts-model">${options}</select>` : ""}
-    <div class="meta" id="facts-progress"></div>
+    <p class="note">${esc(t(models.length ? "facts_choose" : "facts_no_model"))}</p>
+    ${models.length ? field(t("facts_model"), `<select id="facts-model">${models.map((name) => `<option ${name === state.factsModel ? "selected" : ""}>${esc(name)}</option>`).join("")}</select>`) : ""}
+    <p class="note" id="facts-progress" role="status"></p>
     <div class="actions">
       ${models.length ? `<button class="btn primary" id="facts-start">${esc(t("facts_start"))}</button>` : ""}
       <button class="btn" id="d-cancel">${esc(t("cancel"))}</button>
-    </div>`;
-  document.getElementById("modal-backdrop").classList.add("open");
-  document.getElementById("d-cancel").onclick = closeModal;
+    </div>`);
   if (run.running) watchFacts();
   if (!models.length) return;
-  document.getElementById("facts-start").onclick = async () => {
-    try {
-      state.factsModel = document.getElementById("facts-model").value;
-      await api("extract_facts", { id, model: state.factsModel });
-      watchFacts();
-    } catch (err) {
-      showToast(err.message);
-    }
-  };
+  el("facts-start").onclick = guarded(async () => {
+    state.factsModel = el("facts-model").value;
+    await api("extract_facts", { id, model: state.factsModel });
+    await watchFacts();
+  });
 }
 
 async function watchFacts() {
-  const start = document.getElementById("facts-start");
+  const start = el("facts-start");
   if (start) start.disabled = true;
   const { run } = await api("facts");
-  const line = document.getElementById("facts-progress");
+  const line = el("facts-progress");
   if (run.running) {
     if (line) line.textContent = t("facts_running", { done: run.done, total: run.total || "?" });
-    setTimeout(() => watchFacts().catch((err) => showToast(err.message)), 1500);
+    setTimeout(guarded(watchFacts), 1500);
     return;
   }
   if (line) closeModal();
-  showToast(run.error || t(run.failed ? "facts_done_partly" : "facts_done", { count: run.found, failed: run.failed }));
+  showToast(run.error ? t("failed", { message: run.error }) : t(run.failed ? "facts_done_partly" : "facts_done", { count: run.found, failed: run.failed }));
   if (state.tab === "tidy") await renderView();
 }
 
 async function openSource(kind, id) {
-  if (kind === "memory") return openDetailModal(id);
+  if (kind === "memory") return openDetail(id);
   const doc = await api("document", { id });
-  const modal = document.getElementById("modal-body");
-  modal.innerHTML = `
-    <h2>${esc(doc.title)}</h2>
-    <div class="meta">${esc(doc.source_uri)}</div>
-    <div class="content">${esc(doc.content)}</div>
-    <div class="actions"><button class="btn" id="d-cancel">${esc(t("cancel"))}</button></div>`;
-  document.getElementById("modal-backdrop").classList.add("open");
-  document.getElementById("d-cancel").onclick = closeModal;
+  openModal(`<h2>${esc(doc.title)}</h2><p class="note">${esc(doc.source_uri)}</p><div class="content">${esc(doc.content)}</div><div class="actions"><button class="btn" id="d-cancel">${esc(t("cancel"))}</button></div>`, true);
 }
 
-async function renderView() {
-  const view = document.getElementById("view");
-  const searchBar = document.getElementById("search-bar");
-  searchBar.style.display = state.tab === "search" ? "flex" : "none";
-  try {
-    if (state.tab === "about") {
-      const data = await api("about_me");
-      updateHeader(data.status);
-      const cats = Object.keys(data.categories || {});
-      if (!cats.length) {
-        view.innerHTML = `<div class="empty">${esc(t("empty_about"))}</div>`;
-        return;
-      }
-      view.innerHTML = cats.map((cat) => `
-        <section class="group">
-          <h3>${esc(catLabel(cat))} (${data.categories[cat].length})</h3>
-          <div class="grid">${data.categories[cat].map((item) => renderCard(item, false)).join("")}</div>
-        </section>`).join("");
-    } else if (state.tab === "insights") {
-      await renderInsights(view);
-    } else if (state.tab === "tidy") {
-      await renderTidy(view);
-    } else if (state.tab === "search") {
-      const data = await api("list", {
-        status: "active",
-        query: document.getElementById("q").value,
-        space: document.getElementById("f-space").value,
-        category: document.getElementById("f-category").value,
-        origin: document.getElementById("f-origin").value,
-      });
-      state.spaces = data.spaces || [];
-      state.categories = data.categories || [];
-      renderFilters();
-      updateHeader(data.status);
-      if (!data.items.length) {
-        view.innerHTML = `<div class="empty">${esc(t("empty_search"))}</div>`;
-        return;
-      }
-      view.innerHTML = `<div class="grid">${data.items.map((item) => renderCard(item, false)).join("")}</div>`;
-    } else if (state.tab === "trash") {
-      const data = await api("list", { status: "archived" });
-      updateHeader(data.status);
-      if (!data.items.length) {
-        view.innerHTML = `<div class="empty">${esc(t("empty_trash"))}</div>`;
-        return;
-      }
-      view.innerHTML = `<div class="grid">${data.items.map((item) => renderCard(item, true)).join("")}</div>`;
-    } else if (state.tab === "history") {
-      const data = await api("history");
-      updateHeader(data.status);
-      if (!data.events.length) {
-        view.innerHTML = `<div class="empty">${esc(t("empty_history"))}</div>`;
-        return;
-      }
-      view.innerHTML = `<div class="grid">` + data.events.map((ev) => `
-        <article class="card">
-          <div class="card-top">
-            <div class="meta">
-              <span class="pill">#${ev.position}</span>
-              <span class="pill accent">${esc(t("event_" + ev.kind))}</span>
-              <span class="pill">${esc(ev.space)}</span>
-              ${ev.reason ? `<span class="pill">${esc(ev.reason)}</span>` : ""}
-            </div>
-            <div class="meta">${esc(ev.client || ev.writer)} · ${esc((ev.recorded_at || "").slice(0, 19).replace("T", " "))}</div>
-          </div>
-          <div class="content">${esc(ev.preview || `#${ev.target}`)}</div>
-          <div class="actions">
-            <button class="btn" data-act="undo" data-position="${ev.position}">${esc(t("undo"))}</button>
-          </div>
-        </article>`).join("") + `</div>`;
-    } else if (state.tab === "documents") {
-      if (isAppsHost) {
-        view.innerHTML = `<div class="empty">gonlith add &lt;file|url&gt;</div>`;
-        return;
-      }
-      const [data, watchData] = await Promise.all([api("documents"), api("watch_folders")]);
-      updateHeader(data.status);
-      const docCards = (data.documents || []).map((d) => `
-        <article class="card">
-          <div class="card-top">
-            <div class="meta">
-              <span class="pill">#${d.id}</span>
-              <strong>${esc(d.title)}</strong>
-              <span class="pill">${esc(d.space)}</span>
-              <span class="pill">${esc(d.converter)}</span>
-              <span class="pill">${d.chunks} chunks</span>
-            </div>
-            <div class="actions">
-              ${d.conversation ? `<button class="btn" data-act="extract_facts" data-id="${d.id}">${esc(t("facts_extract"))}</button>` : ""}
-              <button class="btn danger" data-act="trash" data-id="${d.id}">${esc(t("trash"))}</button>
-            </div>
-          </div>
-          <div class="meta">${esc(d.source_uri)} · ${esc((d.recorded_at || "").slice(0, 10))}</div>
-        </article>`).join("");
-      const watchCards = (watchData.folders || []).map((f) => `
-        <article class="card">
-          <div class="card-top">
-            <div class="meta">
-              <strong>${esc(f.path)}</strong>
-              <span class="pill">${esc(f.space)}</span>
-              <span class="pill">${f.tracked_files} files</span>
-            </div>
-            <div class="actions">
-              <button class="btn" data-act="sync_watch" data-fid="${f.id}">${esc(t("watch_sync_btn"))}</button>
-              <button class="btn danger" data-act="remove_watch" data-fid="${f.id}">${esc(t("watch_remove_btn"))}</button>
-            </div>
-          </div>
-        </article>`).join("");
-      const probCards = (data.problems || []).length
-        ? `<section class="group" style="margin-top:16px"><h3>${esc(t("problems_title"))} (${data.problems.length})</h3><div class="grid">` +
-          data.problems.map((p) => `
-            <article class="card">
-              <div class="card-top">
-                <div class="meta">
-                  <strong>${esc(p.source_uri)}</strong>
-                  ${p.needs_ocr ? `<span class="pill warn">${esc(t("ocr_hint"))}</span>` : ""}
-                </div>
-                <button class="btn" data-act="resolve_problem" data-pid="${p.id}">${esc(t("dismiss"))}</button>
-              </div>
-              <div class="content">${esc(p.reason)}</div>
-            </article>`).join("") + `</div></section>`
-        : "";
-      view.innerHTML = `
-        <section class="filters">
-          <input type="search" id="doc-url" placeholder="${esc(t("url_placeholder"))}" />
-          <button class="btn primary" id="btn-ingest-url">${esc(t("ingest_url_btn"))}</button>
-          <button class="btn" data-act="create_backup">${esc(t("backup_btn"))} (${esc(t("backup_count", { count: (watchData.backups || []).length }))})</button>
-        </section>
-        <div id="dropzone" class="empty" style="cursor:pointer;margin-bottom:8px">${esc(t("drop_hint"))}<input type="file" id="doc-file" style="display:none" /></div>
-        <div class="meta" style="margin-bottom:14px">${esc(t("voice_consent"))}</div>
-        ${docCards ? `<div class="grid">${docCards}</div>` : `<div class="empty">${esc(t("docs_empty"))}</div>`}
-        <section class="group" style="margin-top:18px">
-          <h3>${esc(t("watch_title"))} (${(watchData.folders || []).length})</h3>
-          <section class="filters">
-            <input type="search" id="watch-path" placeholder="${esc(t("watch_placeholder"))}" />
-            <button class="btn primary" id="btn-add-watch">${esc(t("watch_add_btn"))}</button>
-          </section>
-          ${watchCards ? `<div class="grid">${watchCards}</div>` : `<div class="empty">${esc(t("watch_empty"))}</div>`}
-        </section>
-        ${probCards}`;
-      const uploadFile = async (file) => {
-        if (!file) return;
-        const res = await fetch(`/api/documents/upload?filename=${encodeURIComponent(file.name)}`, {
-          method: "POST",
-          credentials: "same-origin",
-          body: file,
-        });
-        const out = await res.json();
-        if (!res.ok) throw new Error(out.error || `HTTP ${res.status}`);
-        showToast(t("ingested_ok"));
-        await renderView();
-      };
-      const dz = document.getElementById("dropzone");
-      const fi = document.getElementById("doc-file");
-      dz.onclick = () => fi.click();
-      fi.onchange = () => uploadFile(fi.files[0]).catch((e) => showToast(e.message));
-      dz.ondragover = (ev) => { ev.preventDefault(); };
-      dz.ondrop = (ev) => { ev.preventDefault(); uploadFile(ev.dataTransfer.files[0]).catch((e) => showToast(e.message)); };
-      document.getElementById("btn-ingest-url").onclick = async () => {
-        try {
-          await api("ingest_url", { url: document.getElementById("doc-url").value.trim() });
-          showToast(t("ingested_ok"));
-          await renderView();
-        } catch (err) {
-          showToast(err.message);
-        }
-      };
-      document.getElementById("btn-add-watch").onclick = async () => {
-        try {
-          await api("add_watch", { path: document.getElementById("watch-path").value.trim() });
-          showToast(t("watch_added_ok"));
-          await renderView();
-        } catch (err) {
-          showToast(err.message);
-        }
-      };
-    } else if (state.tab === "clients") {
-      if (isAppsHost) {
-        view.innerHTML = `<div class="empty">gonlith setup / gonlith doctor</div>`;
-        return;
-      }
-      const [data, semantic] = await Promise.all([api("clients"), api("semantic")]);
-      updateHeader(data.status);
-      const cards = (data.clients || []).map((c) => {
-        const badge = c.connected
-          ? `<span class="pill ok">${esc(t("connected_badge"))}</span>`
-          : (c.detected ? `<span class="pill accent">${esc(t("detected_badge"))}</span>` : `<span class="pill">${esc(t("not_found_badge"))}</span>`);
-        const loc = `<span class="pill">${esc(c.locality === "local" ? t("locality_local") : t("locality_external"))}</span>`;
-        const btn = c.connected
-          ? `<button class="btn danger" data-act="disconnect" data-client="${esc(c.id)}">${esc(t("disconnect"))}</button>`
-          : `<button class="btn primary" data-act="connect" data-client="${esc(c.id)}">${esc(t("connect"))}</button>`;
-        return `
-          <article class="card">
-            <div class="card-top">
-              <div class="meta"><strong>${esc(c.display_name)}</strong>${badge}${loc}</div>
-              <div class="actions">${btn}</div>
-            </div>
-            <div class="meta">${esc(c.config_path)}</div>
-          </article>`;
-      }).join("");
-      const megabytes = (bytes) => Math.round(bytes / 1e6);
-      const install = semantic.install;
-      const semanticState = install.running
-        ? t("semantic_installing", { done: megabytes(install.done), total: megabytes(semantic.download_bytes) })
-        : install.error
-          ? install.error
-          : semantic.enabled
-            ? t("semantic_progress", { indexed: semantic.indexed, total: semantic.total })
-            : t("semantic_off_hint", { size: megabytes(semantic.download_bytes) });
-      const semanticButton = install.running
-        ? ""
-        : semantic.enabled
-          ? `<button class="btn" data-act="disable_semantic">${esc(t("semantic_disable"))}</button>`
-          : `<button class="btn primary" data-act="enable_semantic">${esc(t("semantic_enable"))}</button>`;
-      const semanticCard = `
-        <article class="card" style="margin-bottom:14px">
-          <div class="card-top">
-            <div class="meta"><strong>${esc(t("semantic_title"))}</strong>${semantic.enabled ? `<span class="pill ok">${esc(t("semantic_on_badge"))}</span>` : ""}</div>
-            <div class="actions">${semanticButton}</div>
-          </div>
-          <div class="content">${esc(t("semantic_description"))}</div>
-          <div class="meta">${esc(semanticState)}</div>
-        </article>`;
-      if (install.running || (semantic.enabled && semantic.indexed < semantic.total)) {
-        setTimeout(() => { if (state.tab === "clients") renderView(); }, 1000);
-      }
-      view.innerHTML = `${semanticCard}<div style="margin-bottom:10px"><button class="btn primary" data-act="doctor">${esc(t("run_doctor"))}</button></div><div class="grid">${cards}</div>`;
-    }
-  } catch (err) {
-    view.innerHTML = `<div class="empty">${esc(err.message)}</div>`;
+async function renderDocuments(view) {
+  if (isAppsHost) {
+    view.innerHTML = empty(t("apps_only_browser", { command: "gonlith" }));
+    return;
   }
-}
-
-function closeModal() {
-  document.getElementById("modal-backdrop").classList.remove("open");
-}
-
-function openCreateModal() {
-  const modal = document.getElementById("modal-body");
-  const cats = state.categories.length ? state.categories : ["fact", "preference", "person", "project", "procedure", "event", "insight", "note"];
-  modal.innerHTML = `
-    <h2>${esc(t("create_title"))}</h2>
-    <div class="field"><label>${esc(t("field_content"))}</label><textarea id="m-content"></textarea></div>
-    <div class="row">
-      <div class="field"><label>${esc(t("field_space"))}</label><input id="m-space" value="personal" /></div>
-      <div class="field"><label>${esc(t("field_category"))}</label><select id="m-category">${cats.map((c) => `<option value="${esc(c)}">${esc(catLabel(c))}</option>`).join("")}</select></div>
-    </div>
-    <div class="field"><label>${esc(t("field_tags"))}</label><input id="m-tags" /></div>
-    <div class="row">
-      <div class="field"><label>${esc(t("field_valid_from"))}</label><input id="m-vfrom" placeholder="2026-01-01" /></div>
-      <div class="field"><label>${esc(t("field_valid_to"))}</label><input id="m-vto" placeholder="" /></div>
-    </div>
-    <div class="actions">
-      <button class="btn primary" id="m-save">${esc(t("save"))}</button>
-      <button class="btn" id="m-cancel">${esc(t("cancel"))}</button>
-    </div>`;
-  document.getElementById("modal-backdrop").classList.add("open");
-  document.getElementById("m-cancel").onclick = closeModal;
-  document.getElementById("m-save").onclick = async () => {
-    try {
-      const tags = document.getElementById("m-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
-      await api("create", {
-        content: document.getElementById("m-content").value,
-        space: document.getElementById("m-space").value.trim() || "personal",
-        category: document.getElementById("m-category").value,
-        tags,
-        valid_from: document.getElementById("m-vfrom").value.trim() || null,
-        valid_to: document.getElementById("m-vto").value.trim() || null,
-      });
-      closeModal();
-      showToast(t("saved_ok"));
+  const [data, watchData] = await Promise.all([api("documents"), api("watch_folders")]);
+  updateHeader(data.status);
+  const docs = (data.documents || []).map((doc) => `
+    <article class="item">
+      <div class="item-body">
+        <div class="strong">${esc(doc.title)}</div>
+        ${meta([esc(spaceLabel(doc.space)), esc(doc.source_uri), esc(day(doc.recorded_at))])}
+      </div>
+      <div class="item-actions">
+        ${doc.conversation ? button("extract_facts", t("facts_extract"), `data-id="${doc.id}"`) : ""}
+        ${button("source", t("open"), `data-kind="document" data-id="${doc.id}"`, "quiet")}
+        ${iconButton("trash", "trash", t("trash"), `data-id="${doc.id}"`)}
+      </div>
+    </article>`);
+  const folders = (watchData.folders || []).map((folder) => `
+    <article class="item">
+      <div class="item-body"><div class="strong">${esc(folder.path)}</div>${meta([esc(spaceLabel(folder.space)), esc(t("files_count", { count: folder.tracked_files }))])}</div>
+      <div class="item-actions">${button("sync_watch", t("watch_sync_btn"), `data-fid="${folder.id}"`, "quiet")}${button("remove_watch", t("watch_remove_btn"), `data-fid="${folder.id}"`, "quiet")}</div>
+    </article>`);
+  const problems = (data.problems || []).map((problem) => `
+    <article class="item">
+      <div class="item-body"><div class="strong">${esc(problem.source_uri)}</div>${meta([problem.needs_ocr ? `<span class="tag-warn">${esc(t("ocr_hint"))}</span>` : "", esc(problem.reason)])}</div>
+      <div class="item-actions">${button("resolve_problem", t("dismiss"), `data-pid="${problem.id}"`, "quiet")}</div>
+    </article>`);
+  view.innerHTML = `
+    <label class="drop" id="dropzone"><span class="strong">${esc(t("drop_title"))}</span><p>${esc(t("drop_hint"))}</p><input type="file" id="doc-file" /></label>
+    <div class="bar" style="margin:12px 0 10px"><input type="url" id="doc-url" aria-label="${esc(t("url_placeholder"))}" placeholder="${esc(t("url_placeholder"))}" /><button class="btn" id="btn-ingest-url">${esc(t("ingest_url_btn"))}</button></div>
+    <p class="note">${esc(t("voice_consent"))}</p>
+    ${problems.length ? section(t("problems_title"), problems.length, list(problems)) : ""}
+    ${section(t("docs_title"), docs.length, docs.length ? list(docs) : empty(t("docs_empty")))}
+    ${section(t("watch_title"), folders.length, `<p class="note">${esc(t("watch_about"))}</p><div class="bar"><input id="watch-path" aria-label="${esc(t("watch_title"))}" placeholder="${esc(t("watch_placeholder"))}" /><button class="btn" id="btn-add-watch">${esc(t("watch_add_btn"))}</button></div>${folders.length ? list(folders) : ""}`)}`;
+  const upload = guarded(async (file) => {
+    if (!file) return;
+    showToast(t("ingesting"));
+    const response = await fetch(`/api/documents/upload?filename=${encodeURIComponent(file.name)}`, { method: "POST", credentials: "same-origin", body: file });
+    const outcome = await response.json();
+    if (!response.ok) throw new Error(outcome.error || `HTTP ${response.status}`);
+    showToast(t("ingested_ok"));
+    await renderView();
+  });
+  const zone = el("dropzone");
+  el("doc-file").onchange = (event) => upload(event.target.files[0]);
+  zone.ondragover = (event) => { event.preventDefault(); zone.classList.add("over"); };
+  zone.ondragleave = () => zone.classList.remove("over");
+  zone.ondrop = (event) => { event.preventDefault(); zone.classList.remove("over"); upload(event.dataTransfer.files[0]); };
+  const submit = (inputId, buttonId, action, key, done) => {
+    const run = guarded(async () => {
+      const value = el(inputId).value.trim();
+      if (!value) return el(inputId).focus();
+      showToast(t("ingesting"));
+      await api(action, { [key]: value });
+      showToast(t(done));
       await renderView();
-    } catch (err) {
-      showToast(err.message);
-    }
+    });
+    el(buttonId).onclick = run;
+    el(inputId).onkeydown = (event) => { if (event.key === "Enter" && !event.isComposing) run(); };
   };
+  submit("doc-url", "btn-ingest-url", "ingest_url", "url", "ingested_ok");
+  submit("watch-path", "btn-add-watch", "add_watch", "path", "watch_added_ok");
 }
 
-async function openDetailModal(id) {
-  const item = await api("get", { id });
-  const cats = state.categories.length ? state.categories : ["fact", "preference", "person", "project", "procedure", "event", "insight", "note"];
-  const versionsHtml = (item.versions || []).map((v, idx) => {
-    const diffHtml = (v.diff || []).length
-      ? `<pre class="diff">${v.diff.map((line) => {
-          const cls = line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : "";
-          return `<div class="${cls}">${esc(line)}</div>`;
-        }).join("")}</pre>`
-      : "";
-    const revertBtn = idx > 0
-      ? `<button class="btn" data-revert="${v.position}">${esc(t("revert_version"))}</button>`
-      : `<span class="pill ok">${esc(t("current_badge"))}</span>`;
-    return `
-      <div class="version-item">
-        <div class="card-top">
-          <div class="meta">
-            <span class="pill">${esc(t("version_label", { version: v.version }))}</span>
-            <span>${esc(v.client || v.writer)} · ${esc((v.recorded_at || "").slice(0, 19).replace("T", " "))}</span>
-            ${v.reason ? `<span class="pill">${esc(v.reason)}</span>` : ""}
-          </div>
-          ${revertBtn}
-        </div>
-        <div class="content" style="margin-top:6px">${esc(v.content)}</div>
-        ${diffHtml}
-      </div>`;
-  }).join("");
+async function renderClients(view) {
+  if (isAppsHost) {
+    view.innerHTML = empty(t("apps_only_browser", { command: "gonlith" }));
+    return;
+  }
+  const data = await api("clients");
+  updateHeader(data.status);
+  el("page-action").innerHTML = button("doctor", t("run_doctor"));
+  const order = (client) => (client.connected ? 0 : client.detected ? 1 : 2);
+  const rows = [...(data.clients || [])].sort((a, b) => order(a) - order(b)).map((client) => `
+    <article class="item" style="align-items:center">
+      <div class="item-body"><div class="strong">${esc(client.display_name)}</div>${meta([esc(t(client.locality === "local" ? "locality_local" : "locality_external")), esc(client.config_path)])}</div>
+      <div class="item-actions" style="gap:12px">
+        <span class="state ${client.connected ? "ok" : ""}">${esc(t(client.connected ? "connected_badge" : client.detected ? "detected_badge" : "not_found_badge"))}</span>
+        ${client.connected ? button("disconnect", t("disconnect"), `data-client="${esc(client.id)}"`, "quiet") : button("connect", t("connect"), `data-client="${esc(client.id)}"`, client.detected ? "primary" : "")}
+      </div>
+    </article>`);
+  view.innerHTML = list(rows);
+}
 
-  const modal = document.getElementById("modal-body");
-  modal.innerHTML = `
-    <h2>${esc(t("detail_title"))} #${item.id}</h2>
-    <div class="field"><label>${esc(t("field_content"))}</label><textarea id="e-content">${esc(item.content)}</textarea></div>
-    <div class="row">
-      <div class="field"><label>${esc(t("field_space"))}</label><input id="e-space" value="${esc(item.space)}" /></div>
-      <div class="field"><label>${esc(t("field_category"))}</label><select id="e-category">${cats.map((c) => `<option value="${esc(c)}" ${c === item.category ? "selected" : ""}>${esc(catLabel(c))}</option>`).join("")}</select></div>
-    </div>
-    <div class="field"><label>${esc(t("field_tags"))}</label><input id="e-tags" value="${esc((item.tags || []).join(", "))}" /></div>
-    <div class="row">
-      <div class="field"><label>${esc(t("field_valid_from"))}</label><input id="e-vfrom" value="${esc(item.valid_from || "")}" /></div>
-      <div class="field"><label>${esc(t("field_valid_to"))}</label><input id="e-vto" value="${esc(item.valid_to || "")}" /></div>
-    </div>
-    <div class="row">
-      <div class="field"><label><input type="checkbox" id="e-pinned" ${item.pinned ? "checked" : ""} /> ${esc(t("field_pinned"))}</label></div>
-      <div class="field"><label>${esc(t("field_reason"))}</label><input id="e-reason" /></div>
-    </div>
-    <div class="actions">
-      <button class="btn primary" id="e-save">${esc(t("save"))}</button>
-      <button class="btn" id="e-cancel">${esc(t("cancel"))}</button>
-    </div>
-    <div class="versions">
-      <h3>${esc(t("version_history"))} (${(item.versions || []).length})</h3>
-      ${versionsHtml}
-    </div>`;
-  document.getElementById("modal-backdrop").classList.add("open");
-  document.getElementById("e-cancel").onclick = closeModal;
-  document.getElementById("e-save").onclick = async () => {
-    try {
-      const tags = document.getElementById("e-tags").value.split(",").map((s) => s.trim()).filter(Boolean);
-      await api("revise", {
-        id: item.id,
-        content: document.getElementById("e-content").value,
-        space: document.getElementById("e-space").value.trim(),
-        category: document.getElementById("e-category").value,
-        tags,
-        valid_from: document.getElementById("e-vfrom").value.trim(),
-        valid_to: document.getElementById("e-vto").value.trim(),
-        pinned: document.getElementById("e-pinned").checked,
-        reason: document.getElementById("e-reason").value.trim() || "edit",
-      });
-      closeModal();
-      showToast(t("saved_ok"));
-      await renderView();
-    } catch (err) {
-      showToast(err.message);
+async function renderSettings(view) {
+  const segment = (name, options) => `<div class="seg" role="radiogroup" aria-label="${esc(t(`setting_${name}`))}">${options.map(([value, label]) =>
+    `<label><input type="radio" name="${name}" value="${value}" ${state.preferences[name] === value ? "checked" : ""} />${esc(label)}</label>`).join("")}</div>`;
+  const setting = (title, about, control) => `<div class="setting"><div><div class="strong">${esc(title)}</div><p>${esc(about)}</p></div>${control}</div>`;
+  let more = "";
+  if (!isAppsHost) {
+    const [semantic, watchData] = await Promise.all([api("semantic"), api("watch_folders")]);
+    const megabytes = (bytes) => Math.round(bytes / 1e6);
+    const install = semantic.install;
+    const progress = install.running
+      ? t("semantic_installing", { done: megabytes(install.done), total: megabytes(semantic.download_bytes) })
+      : install.error || (semantic.enabled
+        ? t(semantic.indexed < semantic.total ? "semantic_progress" : "semantic_ready", { indexed: semantic.indexed, total: semantic.total })
+        : t("semantic_off_hint", { size: megabytes(semantic.download_bytes) }));
+    const control = install.running ? "" : semantic.enabled
+      ? button("disable_semantic", t("semantic_disable"))
+      : button("enable_semantic", t("semantic_enable"), "", "primary");
+    more = section(t("setting_search"), null, `<div class="list">${setting(t("semantic_title"), `${t("semantic_description")} ${progress}`, control)}</div>`) +
+      section(t("setting_safety"), null, `<div class="list">${setting(t("backup_title"), `${t("backup_about")} ${t("backup_count", { count: (watchData.backups || []).length })}`, button("create_backup", t("backup_btn")))}</div>`);
+    if (install.running || (semantic.enabled && semantic.indexed < semantic.total)) {
+      setTimeout(() => { if (state.tab === "settings") renderView(); }, 1000);
     }
-  };
-  modal.querySelectorAll("[data-revert]").forEach((btn) => {
-    btn.onclick = async () => {
-      try {
-        await api("revert", { id: item.id, version_position: Number(btn.dataset.revert) });
-        closeModal();
-        showToast(t("undone_ok"));
-        await renderView();
-      } catch (err) {
-        showToast(err.message);
-      }
-    };
+  }
+  view.innerHTML = section(t("setting_screen"), null, `<div class="list">
+      ${setting(t("setting_locale"), t("setting_locale_about"), segment("locale", [["auto", t("choice_auto")], ["ko", "한국어"], ["en", "English"]]))}
+      ${setting(t("setting_theme"), t("setting_theme_about"), segment("theme", [["auto", t("choice_auto")], ["light", t("theme_light")], ["dark", t("theme_dark")]]))}
+    </div>`) + more;
+  view.querySelectorAll(".seg input").forEach((input) => {
+    input.onchange = guarded(async () => {
+      state.preferences = isAppsHost ? { ...state.preferences, [input.name]: input.value } : await api("preferences", { [input.name]: input.value });
+      applyPreferences();
+      await renderView();
+      document.querySelector(`.seg input[name="${input.name}"]:checked`)?.focus();
+    });
   });
 }
 
-document.querySelectorAll(".tab").forEach((btn) => {
-  btn.onclick = () => {
-    state.tab = btn.dataset.tab;
-    document.querySelectorAll(".tab").forEach((b) => b.classList.toggle("active", b === btn));
-    renderView();
-  };
-});
-
-document.getElementById("btn-new").onclick = openCreateModal;
-document.getElementById("btn-lang").onclick = () => {
-  state.locale = state.locale === "ko" ? "en" : "ko";
-  applyLocale();
-  renderView();
-};
-document.getElementById("btn-search").onclick = renderView;
-document.getElementById("q").onkeydown = (e) => { if (e.key === "Enter") renderView(); };
-document.getElementById("f-space").onchange = renderView;
-document.getElementById("f-category").onchange = renderView;
-document.getElementById("f-origin").onchange = renderView;
-document.getElementById("modal-backdrop").onclick = (e) => {
-  if (e.target.id === "modal-backdrop") closeModal();
+const VIEWS = {
+  about: renderAbout, insights: renderInsights, search: renderSearch, documents: renderDocuments, tidy: renderTidy,
+  history: renderHistory, trash: renderTrash, clients: renderClients, settings: renderSettings,
 };
 
-document.getElementById("view").onclick = async (e) => {
-  const btn = e.target.closest("button[data-act]");
-  if (!btn) return;
-  const act = btn.dataset.act;
-  const id = Number(btn.dataset.id);
+async function renderView() {
+  const tab = state.tab;
+  renderShell();
   try {
-    if (act === "edit") {
-      await openDetailModal(id);
-    } else if (act === "topic") {
-      state.topic = btn.dataset.topic;
-      await renderView();
-    } else if (act === "source") {
-      await openSource(btn.dataset.kind, id);
-    } else if (act === "tidy_merge") {
-      const pair = state.pairs[Number(btn.dataset.index)];
-      openMergeModal([pair.newer, pair.older]);
-    } else if (act === "tidy_newer") {
-      await api("archive", { id, reason: `replaced:#${btn.dataset.newer}` });
-      showToast(t("trashed_ok"));
-      await renderView();
-    } else if (act === "extract_facts") {
-      await openFactsModal(id);
-    } else if (act === "save_facts" || act === "drop_facts") {
-      const boxes = act === "save_facts" ? btn.closest("[data-facts]").querySelectorAll("input:checked") : [];
-      const result = await api("resolve_facts", { id, ids: [...boxes].map((box) => Number(box.value)) });
-      showToast(t("facts_saved", { count: result.saved.length }));
-      await renderView();
-    } else if (act === "keep_suggestion") {
-      await api("keep_suggestion", { key: btn.dataset.key });
-      await renderView();
-    } else if (act === "unmerge") {
-      await api("unmerge", { id });
-      showToast(t("undone_ok"));
-      await renderView();
-    } else if (act === "pin") {
-      await api("revise", { id, pinned: btn.dataset.pinned !== "1", reason: "pin" });
-      showToast(t("saved_ok"));
-      await renderView();
-    } else if (act === "trash") {
-      await api("archive", { id, reason: "ui" });
-      showToast(t("trashed_ok"));
-      await renderView();
-    } else if (act === "restore") {
-      await api("restore", { id, reason: "ui" });
-      showToast(t("restored_ok"));
-      await renderView();
-    } else if (act === "undo") {
-      await api("undo", { position: Number(btn.dataset.position) });
-      showToast(t("undone_ok"));
-      await renderView();
-    } else if (act === "connect") {
-      await api("connect_client", { client_id: btn.dataset.client });
-      showToast(t("connected_ok"));
-      await renderView();
-    } else if (act === "disconnect") {
-      await api("disconnect_client", { client_id: btn.dataset.client });
-      showToast(t("disconnected_ok"));
-      await renderView();
-    } else if (act === "doctor") {
-      const report = await api("doctor");
-      showToast(report.ok ? t("doctor_ok") : t("doctor_warn"));
-    } else if (act === "enable_semantic" || act === "disable_semantic") {
-      await api(act);
-      await renderView();
-    } else if (act === "resolve_problem") {
-      await api("resolve_problem", { problem_id: Number(btn.dataset.pid) });
-      await renderView();
-    } else if (act === "sync_watch") {
-      await api("sync_watch", { folder_id: Number(btn.dataset.fid) });
-      showToast(t("watch_synced_ok"));
-      await renderView();
-    } else if (act === "remove_watch") {
-      await api("remove_watch", { folder_id: Number(btn.dataset.fid) });
-      showToast(t("watch_removed_ok"));
-      await renderView();
-    } else if (act === "create_backup") {
-      await api("create_backup");
-      showToast(t("backup_ok"));
-      await renderView();
-    }
+    el("view").setAttribute("aria-busy", "true");
+    await VIEWS[tab](el("view"));
   } catch (err) {
-    showToast(err.message);
+    if (tab === state.tab) el("view").innerHTML = empty(t("failed", { message: err.message }));
+  }
+  el("view").removeAttribute("aria-busy");
+}
+
+function openTab(tab) {
+  state.tab = tab;
+  el("view").innerHTML = "";
+  window.scrollTo(0, 0);
+  return renderView();
+}
+
+function memoryFields(item, versions = "") {
+  const cats = state.categories.length ? state.categories : CATEGORIES;
+  const dated = item.valid_from || item.valid_to;
+  return `
+    ${field(t("field_content"), `<textarea id="m-content" rows="5">${esc(item.content)}</textarea>`)}
+    <div class="row">
+      ${field(t("field_category"), `<select id="m-category">${cats.map((cat) => `<option value="${esc(cat)}" ${cat === item.category ? "selected" : ""}>${esc(catLabel(cat))}</option>`).join("")}</select>`)}
+      ${field(t("field_space"), `<input id="m-space" value="${esc(spaceLabel(item.space))}" />`)}
+    </div>
+    ${field(t("field_tags"), `<input id="m-tags" value="${esc((item.tags || []).join(", "))}" />`)}
+    <details ${dated ? "open" : ""}><summary>${esc(t("field_more"))}</summary>
+      <div class="row">
+        ${field(t("field_valid_from"), `<input id="m-vfrom" placeholder="2026-01-01" value="${esc(item.valid_from || "")}" />`)}
+        ${field(t("field_valid_to"), `<input id="m-vto" placeholder="2026-12-31" value="${esc(item.valid_to || "")}" />`)}
+      </div>
+    </details>
+    <div class="actions"><button class="btn primary" id="m-save">${esc(t("save"))}</button><button class="btn" id="d-cancel">${esc(t("cancel"))}</button></div>${versions}`;
+}
+
+function onSave(work) {
+  el("m-save").onclick = guarded(async () => {
+    const content = el("m-content").value.trim();
+    if (!content) return el("m-content").focus();
+    await work({ content, category: el("m-category").value, space: spaceValue("m-space"), tags: splitTags("m-tags") });
+    closeModal();
+    showToast(t("saved_ok"));
+    await renderView();
+  });
+}
+
+function openCreate() {
+  openModal(`<h2>${esc(t("create_title"))}</h2>${memoryFields({ content: "", space: "personal", category: "fact" })}`);
+  el("m-content").focus();
+  onSave((values) => api("create", { ...values, valid_from: el("m-vfrom").value.trim() || null, valid_to: el("m-vto").value.trim() || null }));
+}
+
+async function openDetail(id) {
+  const item = await api("get", { id });
+  const versions = item.versions || [];
+  const rows = versions.map((version, index) => `
+    <div class="version">
+      <div class="panel-head">
+        ${meta([esc(t("version_label", { version: version.version })), esc(whoLabel(version)), esc(day(version.recorded_at))])}
+        ${index ? `<button class="btn quiet" data-revert="${version.position}">${esc(t("revert_version"))}</button>` : `<span class="state ok">${esc(t("current_badge"))}</span>`}
+      </div>
+      <div class="content">${esc(version.content)}</div>
+      ${(version.diff || []).length ? `<div class="diff">${version.diff.map((line) => `<div class="${line.startsWith("+") ? "add" : line.startsWith("-") ? "del" : ""}">${esc(line)}</div>`).join("")}</div>` : ""}
+    </div>`).join("");
+  const modal = openModal(`<h2>${esc(t("detail_title"))}</h2>${memoryFields(item, `<div class="versions"><h3>${esc(t("version_history"))}</h3>${rows}</div>`)}`, true);
+  onSave((values) => api("revise", { id, ...values, valid_from: el("m-vfrom").value.trim(), valid_to: el("m-vto").value.trim(), reason: "edit" }));
+  modal.querySelectorAll("[data-revert]").forEach((node) => {
+    node.onclick = guarded(async () => {
+      await api("revert", { id, version_position: Number(node.dataset.revert) });
+      closeModal();
+      showToast(t("undone_ok"));
+      await renderView();
+    });
+  });
+}
+
+const refreshed = (action, payload, message) => async () => {
+  await api(action, payload);
+  if (message) showToast(t(message));
+  await renderView();
+};
+
+const trashed = async (id, reason) => {
+  await api("archive", { id, reason });
+  await renderView();
+  showToast(t("trashed_ok"), refreshed("restore", { id, reason: "ui" }, "restored_ok"));
+};
+
+const ACTIONS = {
+  new: openCreate,
+  edit: (d) => openDetail(d.id),
+  topic: (d) => { state.topic = d.topic; return renderView(); },
+  source: (d) => openSource(d.kind, d.id),
+  tidy_merge: (d) => { const pair = state.pairs[Number(d.index)]; openMergeModal([pair.newer, pair.older]); },
+  tidy_newer: (d) => trashed(d.id, `replaced:#${d.newer}`),
+  extract_facts: (d) => openFactsModal(d.id),
+  save_facts: (d, node) => resolveFacts(d.id, node.closest("[data-facts]").querySelectorAll("input:checked")),
+  drop_facts: (d) => resolveFacts(d.id, []),
+  keep_suggestion: (d) => refreshed("keep_suggestion", { key: d.key })(),
+  unmerge: (d) => refreshed("unmerge", { id: d.id }, "undone_ok")(),
+  pin: (d) => refreshed("revise", { id: d.id, pinned: d.pinned !== "1", reason: "pin" }, "saved_ok")(),
+  trash: (d) => trashed(d.id, "ui"),
+  restore: (d) => refreshed("restore", { id: d.id, reason: "ui" }, "restored_ok")(),
+  undo: (d) => refreshed("undo", { position: Number(d.position) }, "undone_ok")(),
+  connect: (d) => refreshed("connect_client", { client_id: d.client }, "connected_ok")(),
+  disconnect: (d) => refreshed("disconnect_client", { client_id: d.client }, "disconnected_ok")(),
+  doctor: async () => { const report = await api("doctor"); showToast(t(report.ok ? "doctor_ok" : "doctor_warn")); },
+  enable_semantic: () => refreshed("enable_semantic", {})(),
+  disable_semantic: () => refreshed("disable_semantic", {})(),
+  resolve_problem: (d) => refreshed("resolve_problem", { problem_id: Number(d.pid) })(),
+  sync_watch: (d) => refreshed("sync_watch", { folder_id: Number(d.fid) }, "watch_synced_ok")(),
+  remove_watch: (d) => refreshed("remove_watch", { folder_id: Number(d.fid) }, "watch_removed_ok")(),
+  create_backup: () => refreshed("create_backup", {}, "backup_ok")(),
+};
+
+async function resolveFacts(id, boxes) {
+  const result = await api("resolve_facts", { id, ids: [...boxes].map((box) => Number(box.value)) });
+  showToast(t("facts_saved", { count: result.saved.length }));
+  await renderView();
+}
+
+document.querySelector(".main").onclick = guarded(async (event) => {
+  const node = event.target.closest("button[data-act]");
+  if (node) return ACTIONS[node.dataset.act]({ ...node.dataset, id: Number(node.dataset.id) }, node);
+  const row = event.target.closest("[data-open]");
+  if (row && !event.target.closest("button, input, label, a") && !String(window.getSelection())) await openDetail(Number(row.dataset.open));
+});
+el("nav").onclick = (event) => {
+  const node = event.target.closest("[data-tab]");
+  if (node) openTab(node.dataset.tab);
+};
+el("btn-new").onclick = openCreate;
+el("q").onkeydown = (event) => { if (event.key === "Enter" && !event.isComposing) renderView(); };
+for (const id of ["f-space", "f-category", "f-origin"]) el(id).onchange = renderView;
+el("modal").onmousedown = (event) => { if (event.target === el("modal")) closeModal(); };
+document.onkeydown = (event) => {
+  if (event.key.toLowerCase() === "k" && (event.metaKey || event.ctrlKey)) {
+    event.preventDefault();
+    if (state.tab !== "search") openTab("search");
+    el("q").focus();
   }
 };
 
 (async () => {
-  applyLocale();
+  applyPreferences();
   if (isAppsHost) {
     try {
       await rpcCall("ui/initialize", { appInfo: { name: "gonlith", version: "0.0.1" }, appCapabilities: {} });

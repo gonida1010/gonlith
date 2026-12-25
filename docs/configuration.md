@@ -43,7 +43,7 @@
 | `voice.asr_model_path` | `""` | 로컬 음성 인식 모델 파일 경로 (예: `ggml-large-v3-turbo.bin`, 사용자가 켤 때 지정) | S5b CER 측정 후 |
 | `voice.language` | `ko` | 로컬 음성 인식 기본 언어 코드 | — |
 | `voice.keep_original_audio` | `false` | 원본 음성 파일 기본 미보관 (`docs/design.md` §8.5: 용량·타인 음성 보호, 사용자가 고를 때만 보관) | — |
-| `voice.consent_notice` | 녹음 동의 안내 문구 | 타인 녹음 파일 가져오기 시 화면·CLI에 표시하는 동의 안내 (`docs/design.md` §8.5) | — |
+| `voice.consent_notice` | 녹음 동의 안내 문구 | 녹음 파일을 가져올 때 CLI에 표시하는 동의 안내 (CLI는 영어, 화면 문구는 `src/gonlith/ui/i18n.json`) (`docs/design.md` §8.5) | — |
 | `search.tokenizer` | `bigram` | 합성 평가셋 R@5 0.942(기준선 0.575), Belebele 0.919(0.626), Ko-StrategyQA 0.616(0.367). kiwi와 차이는 −0.002~+0.018인데 설치 126 MB, 색인 생성 20배 (`docs/measurements/s2-mcp-core.md` §1, §1b) | 의미 검색을 끈 경우의 기본값 |
 | `search.default_limit` | `10` | 공개 데이터에서 2-gram R@10이 R@5보다 Belebele +0.029, Ko-StrategyQA +0.084 높음. 합성 평가셋에서는 같았음 (`docs/measurements/s2-mcp-core.md` §1, §1b). 의미 검색에서도 R@10이 R@5보다 0.01~0.11 높아 유지. 긴 응답은 `max_output_chars`가 막음 | — |
 | `search.max_limit` | `100` | 단일 질의 `limit` 상한. 음수·0·과대 `limit`으로 인한 전수 스캔 방지 (`docs/design.md` §11.1) | S7 대규모 저장소 측정 |
@@ -62,7 +62,7 @@
 | `semantic.pinned_margin` | `0.018` | 중요 기억에 더하는 점수. 의미 평가셋 상위 5개에서 이웃한 순위의 점수 차 중앙값 | 정리 단계(S8) 이후 |
 | `semantic.idle_unload_seconds` | `600.0` | 이 시간 동안 쓰지 않으면 모델을 메모리에서 내림. 다시 올리는 데 약 0.15초. 판단값 | — |
 | `insights.category`, `insights.brief_category` | `insight`, `note` | 핵심과 시작 노트로 쓰는 기억 분류. 새 항목 종류를 만들지 않기 위함 (`docs/design.md` §7.5) | — |
-| `insights.brief_heading` | `[시작 노트] {topic}` | 시작 노트 첫 줄 문구 | — |
+| `insights.brief_heading` | `ko`·`en` 문구 | 시작 노트 첫 줄 문구. 화면 언어를 따름 | — |
 | `insights.related_limit` | `10` | 새로 시작하기에서 보여 줄 후보 수. `search.default_limit`과 같게 | 실제 사용 |
 | `insights.preselect_top` | `1` | 미리 체크할 상위 순위 수 (`docs/measurements/s7b-insights.md` §1) | 실제 사용 |
 | `insights.shared_extra` | `3` | 다른 공간의 핵심을 검색 결과에 덧붙이는 최대 개수. 판단값. 자기 공간 결과는 줄지 않음 (`docs/measurements/s7b-insights.md` §2) | 실제 사용 |
@@ -84,7 +84,10 @@
 | `facts.date_line` / `prompt` | 문구 | AI에게 주는 대화 날짜와 지시문. 측정에 쓴 지시문에 잡담 제외를 더함 | 로컬 AI로 예시 대화 1개 확인, 큰 표본은 실사용 |
 | `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
 | `web.port` | `8765` | 관리 화면 기본 포트 (충돌 시 CLI `--port` 또는 설정 변경) | — |
-| `web.default_locale` | `ko` | 관리 화면 기본 언어 (`ko`·`en`, 문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |
+| `web.default_locale` | `auto` | 관리 화면 기본 언어. `auto`는 브라우저 언어를 따름 (문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |
+| `web.default_theme` | `auto` | 관리 화면 기본 밝기. `auto`는 컴퓨터 설정을 따름 | — |
+| `web.preferences_file` | `preferences.json` | 화면에서 고른 언어·밝기를 저장하는 데이터 폴더 안 파일 | — |
+| `web.preference_choices` | `locale`: `auto`·`ko`·`en`, `theme`: `auto`·`light`·`dark` | 화면에서 고를 수 있는 값. 다른 값은 거절 | 언어 추가 시 |
 | `web.cookie_name` | `gonlith_session` | 일회용 토큰 교환 후 발급하는 `HttpOnly; SameSite=Strict` 세션 쿠키 이름 (`docs/design.md` §12.1) | — |
 | `web.token_bytes` | `24` | 192비트 무작위 일회용 접속 토큰·세션 쿠키 엔트로피 (`secrets.token_urlsafe`) | — |
 | `web.history_limit` | `100` | 기록 화면 기본 표시 건수 상한 | — |

@@ -27,6 +27,7 @@ from mcp.types import (
 from pydantic import BeforeValidator, Field
 
 from gonlith import entries
+from gonlith.config import load_preferences
 from gonlith.entries import SOURCES
 from gonlith.service import ServiceError
 from gonlith.web import render_ui_html
@@ -283,7 +284,7 @@ def build_server(service, settings):
     apps = Apps()
     apps.add_html_resource(
         app_uri,
-        render_ui_html(settings),
+        render_ui_html(settings, load_preferences(service.home, settings)),
         name="gonlith-manager",
         title=server_settings["ui_app_title"],
         description=server_settings["manage_description"],
@@ -523,9 +524,9 @@ def build_server(service, settings):
         name="ui_start_insights",
         annotations=ToolAnnotations(read_only_hint=False, destructive_hint=False, idempotent_hint=True, open_world_hint=False),
     )
-    async def ui_start_insights(topic: str, ids: list[int], space: str, ctx: Context) -> CallToolResult:
+    async def ui_start_insights(topic: str, ids: list[int], space: str, ctx: Context, locale: str = "en") -> CallToolResult:
         try:
-            data = service.start_from_insights(topic, ids, space=space, client=_client_name(ctx) or "mcp-app")
+            data = service.start_from_insights(topic, ids, space=space, locale=locale, client=_client_name(ctx) or "mcp-app")
         except ServiceError as error:
             return _error(str(error))
         return _result(json.dumps(data, ensure_ascii=False), data)

@@ -855,7 +855,7 @@ class MemoryService:
         external = [self.state.memories[p]["source"] for p in positions if self.state.memories[p]["origin"] == "external"]
         return external[0] if external else "user_typed"
 
-    def start_from_insights(self, topic, ids, *, space, client=None, writer="human"):
+    def start_from_insights(self, topic, ids, *, space, locale="en", client=None, writer="human"):
         self.refresh()
         chosen = self._chosen(ids, self.settings["insights"]["category"])
         if not chosen or not isinstance(topic, str) or not topic.strip():
@@ -863,7 +863,8 @@ class MemoryService:
         if not isinstance(space, str) or not space.strip():
             raise ServiceError("space must be a non-empty string")
         options = self.settings["insights"]
-        lines = [options["brief_heading"].format(topic=topic.strip())]
+        headings = options["brief_heading"]
+        lines = [headings.get(locale, headings["en"]).format(topic=topic.strip())]
         for position in chosen:
             content = read_content(self.state, self.store, position)
             if content is None:
@@ -1117,6 +1118,8 @@ class MemoryService:
             if target is not None:
                 vpos = event["position"] if event["kind"] in ("memory", "revise") else None
                 preview = read_content(self.state, self.store, event["target"], version_position=vpos)
+            elif event["target"] in self.state.documents:
+                preview = self.state.documents[event["target"]]["title"]
             enriched.append({**event, "preview": preview, "target_status": target["status"] if target else None})
         return {"events": enriched, "status": self.status()}
 

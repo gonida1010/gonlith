@@ -1,4 +1,5 @@
 # Gonlith 설정 로더: 패키지 기본값 위에 데이터 폴더의 config.toml을 덮어 읽고 데이터 폴더 위치를 정한다
+import json
 import os
 import tomllib
 from importlib.resources import files
@@ -25,6 +26,30 @@ def semantic_model_dir(home, settings):
 
 def semantic_installed(home, settings):
     return (semantic_model_dir(home, settings) / WEIGHTS_FILE).is_file()
+
+
+def load_preferences(home, settings):
+    options = settings["web"]
+    chosen = {"locale": options["default_locale"], "theme": options["default_theme"]}
+    try:
+        saved = json.loads((Path(home) / options["preferences_file"]).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return chosen
+    if isinstance(saved, dict):
+        chosen.update({key: value for key, value in saved.items() if value in options["preference_choices"].get(key, ())})
+    return chosen
+
+
+def save_preferences(home, settings, changes):
+    choices = settings["web"]["preference_choices"]
+    if not isinstance(changes, dict) or not changes or any(value not in choices.get(key, ()) for key, value in changes.items()):
+        raise ValueError("unknown preference")
+    chosen = load_preferences(home, settings) | changes
+    path = Path(home) / settings["web"]["preferences_file"]
+    partial = path.with_suffix(".tmp")
+    partial.write_text(json.dumps(chosen), encoding="utf-8")
+    partial.replace(path)
+    return chosen
 
 
 def _deep_merge(base, overrides):

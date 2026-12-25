@@ -14,6 +14,7 @@ from starlette.middleware.base import BaseHTTPMiddleware
 from starlette.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.routing import Route
 
+from gonlith.config import load_preferences, save_preferences
 from gonlith.service import MemoryService, ServiceError
 from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client, run_doctor
 from gonlith.watch import BackgroundWorker, WatchError, WatchManager, create_backup, list_backups
@@ -23,11 +24,11 @@ def load_i18n():
     return json.loads(files("gonlith.ui").joinpath("i18n.json").read_text(encoding="utf-8"))
 
 
-def render_ui_html(settings):
+def render_ui_html(settings, preferences):
     template = files("gonlith.ui").joinpath("app.html").read_text(encoding="utf-8")
     i18n_json = json.dumps(load_i18n(), ensure_ascii=False)
-    locale_json = json.dumps(settings["web"]["default_locale"], ensure_ascii=False)
-    return template.replace("__GONLITH_I18N__", i18n_json).replace("__GONLITH_LOCALE__", locale_json)
+    preferences_json = json.dumps(preferences)
+    return template.replace("__GONLITH_I18N__", i18n_json).replace("__GONLITH_PREFERENCES__", preferences_json)
 
 
 def _allowed_hosts(host, port, extra_hosts=()):
@@ -54,7 +55,6 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     allowed_hosts = _allowed_hosts(bound_host, bound_port, extra_allowed_hosts)
     launch_token = secrets.token_urlsafe(token_bytes)
     token_state = {"launch": launch_token, "sessions": set()}
-    html_body = render_ui_html(settings)
     holder = {}
     facts_run = {"running": False, "document": None, "done": 0, "total": 0, "found": 0, "failed": 0, "error": None}
     semantic_install = {"running": False, "done": 0, "total": 0, "error": None}
@@ -112,7 +112,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     async def index_page(request):
         if not _is_authenticated(request):
             return HTMLResponse("Authentication required. Open the launch URL printed by `gonlith`.", status_code=401)
-        return HTMLResponse(html_body)
+        return HTMLResponse(render_ui_html(settings, load_preferences(home, settings)))
 
     async def api_status(request):
         denied = _require_auth(request)
@@ -305,7 +305,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     async def api_start_insights(request):
         async def action():
             body = await request.json()
-            return _service().start_from_insights(body["topic"], body["ids"], space=body["space"], client="web-ui")
+            return _service().start_from_insights(body["topic"], body["ids"], space=body["space"], locale=body.get("locale"), client="web-ui")
 
         return await _service_action(request, action, 201)
 
@@ -497,6 +497,15 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         remove_model(home, settings)
         return JSONResponse(_service().semantic_status())
 
+    async def api_preferences(request):
+        async def action():
+            try:
+                return save_preferences(home, settings, await request.json())
+            except ValueError as error:
+                raise ServiceError(str(error)) from error
+
+        return await _service_action(request, action)
+
     async def api_facts(request):
         denied = _require_auth(request)
         if denied:
@@ -543,6 +552,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
         return await _service_action(request, action)
 
     routes = [
+        Route("/api/preferences", api_preferences, methods=["PUT"]),
         Route("/api/facts", api_facts, methods=["GET"]),
         Route("/api/documents/{document_id:int}/facts", api_extract_facts, methods=["POST"]),
         Route("/api/documents/{document_id:int}/facts/resolve", api_resolve_facts, methods=["POST"]),

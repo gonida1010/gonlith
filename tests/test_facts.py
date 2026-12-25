@@ -121,6 +121,7 @@ def test_facts_of_a_trashed_conversation_are_hidden_and_plain_notes_are_refused(
     service.forget(document, client="test")
     assert waiting(service) == []
     note = service.ingest_bytes("note.md", "# 메모\n\n내용".encode())["id"]
+    assert service.history()["events"][0]["preview"] == "메모"
     for refused in (document, note):
         with pytest.raises(ServiceError):
             service.conversation(refused)
