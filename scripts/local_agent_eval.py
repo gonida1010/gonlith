@@ -20,7 +20,7 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent
 
 
 def ollama_chat(config, messages, tools):
-    payload = {"model": config["model"], "messages": messages, "tools": tools, "stream": False, "think": config["think"]}
+    payload = {"model": config["model"], "messages": messages, "tools": tools, "stream": False, "think": config["think"], "keep_alive": config["keep_alive"]}
     request = urllib.request.Request(
         config["endpoint"], data=json.dumps(payload).encode("utf-8"), headers={"Content-Type": "application/json"}
     )
@@ -153,16 +153,19 @@ def summarize_variant(runs):
         "mean_ask_tokens": round(statistics.mean(x["ask_tokens"] for x in all_items), 1),
         "mean_tool_calls": round(statistics.mean(x["tool_calls"] for x in all_items), 2),
         "by_scenario": scenario_summary,
+        "failures": [x for x in all_items if not x["passed"]],
     }
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--config", type=Path, default=PROJECT_ROOT / "eval" / "local_agent.toml")
+    parser.add_argument("--model", default=None)
     parser.add_argument("--repeats", type=int, default=None)
-    parser.add_argument("--variants", nargs="+", default=["baseline", "improved", "improved_profile"])
+    parser.add_argument("--variants", nargs="+", default=["shipped"])
     args = parser.parse_args()
     config = tomllib.loads(args.config.read_text(encoding="utf-8"))
+    config["model"] = args.model or config["model"]
     repeats = args.repeats or config.get("repeats", 1)
     variants = config.get("variants", {})
     report = {"model": config["model"], "repeats": repeats, "variants": {}}

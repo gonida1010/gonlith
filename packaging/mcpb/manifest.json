@@ -1,0 +1,29 @@
+{
+  "manifest_version": "0.4",
+  "name": "gonlith",
+  "display_name": "Gonlith",
+  "version": "0.0.0",
+  "description": "One memory for every AI you use. Everything stays on your computer.",
+  "long_description": "Tell one AI app something once, and the others you connect know it too. Gonlith keeps your memories, notes and documents on this computer, and lets you see, change and undo everything your AI remembers.\n\nThe first start can take a few minutes because the needed parts are downloaded once.",
+  "author": { "name": "gonida1010", "url": "https://github.com/gonida1010" },
+  "repository": { "type": "git", "url": "https://github.com/gonida1010/gonlith.git" },
+  "documentation": "https://github.com/gonida1010/gonlith#readme",
+  "support": "https://github.com/gonida1010/gonlith/issues",
+  "icon": "icon.png",
+  "server": {
+    "type": "uv",
+    "entry_point": "src/gonlith/cli.py",
+    "mcp_config": {
+      "command": "uv",
+      "args": ["run", "--directory", "${__dirname}", "--locked", "--no-dev", "gonlith", "serve"]
+    }
+  },
+  "tools_generated": true,
+  "prompts_generated": true,
+  "keywords": ["memory", "knowledge", "notes", "search", "local"],
+  "license": "Apache-2.0",
+  "compatibility": {
+    "platforms": ["darwin", "win32", "linux"],
+    "runtimes": { "python": ">=3.11.5,<3.15" }
+  }
+}

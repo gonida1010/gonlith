@@ -81,7 +81,10 @@
 - [x] Windows에서 "뜻으로 찾기" 끄기·포트 겹침 수정, 취약점 자동 검사와 패키지 갱신 (`docs/measurements/release-install.md` §6) · uv audit
 - [x] GitHub에서 macOS·Linux·Windows 자동 시험 통과 확인 후 README의 지원 범위 갱신
 - [ ] PyPI 계정·pending publisher 등록(사용자), 형식 판 1 고정, 설치 스크립트 기본값을 PyPI로 변경 후 첫 릴리스 (D4)
-- [ ] MCPB 묶음을 만들어 Claude Desktop에서 실제 설치 확인 (V5)
+- [x] MCPB 묶음 만들기와 풀어서 실행 확인 (`docs/measurements/release-install.md` §7) · mcpb 형식 0.4, uv
+- [x] 로컬 모델 5종으로 저장→찾기→답하기 전체 과정 재측정 (`docs/measurements/s2-mcp-core.md` §7) · ollama
+- [ ] 검색 결과가 없을 때와 AI가 없는 공간 이름을 쓸 때의 처리 개선, 로컬 모델 5종으로 재측정 (`docs/measurements/s2-mcp-core.md` §7)
+- [ ] MCPB 묶음을 Claude Desktop에서 실제 설치 확인 (V5)
 - [ ] Codex 자동 연결 추가 (`~/.codex/config.toml`)
 - [ ] S13 다른 컴퓨터에서 접속: HTTP + 비밀 키, 릴리스와 S10·S11 다음 (V2, `docs/design.md` §16) · mcp
 

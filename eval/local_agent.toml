@@ -4,6 +4,7 @@ model = "qwen3.8:27b-mxfp8"
 think = false
 max_steps = 6
 request_timeout_seconds = 900
+keep_alive = "20s"
 repeats = 3
 
 [variants]
