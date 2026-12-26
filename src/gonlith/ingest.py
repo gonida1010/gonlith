@@ -188,7 +188,8 @@ def _convert_pdf_with_docling(raw_bytes, filename, docling_command):
         proc = subprocess.run(
             [executable, str(in_path), "--to", "md", "--output", str(out_dir)],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=180,
             check=False,
         )
@@ -521,7 +522,8 @@ def _extract_audio(raw_bytes, filename, settings):
         proc = subprocess.run(
             [executable, "-m", str(Path(model_path).expanduser()), "-l", language, "-f", str(in_path), "-osrt", "-of", str(out_prefix)],
             capture_output=True,
-            text=True,
+            encoding="utf-8",
+            errors="replace",
             timeout=600,
             check=False,
         )

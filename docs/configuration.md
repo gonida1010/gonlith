@@ -83,12 +83,12 @@
 | `facts.category` / `source` | `fact` / `file` | 저장할 분류와 출처. 가져온 파일에서 온 내용이라 외부 내용으로 표시됨 | 확인: 시험 |
 | `facts.date_line` / `prompt` | 문구 | AI에게 주는 대화 날짜와 지시문. 측정에 쓴 지시문에 잡담 제외를 더함 | 로컬 AI로 예시 대화 1개 확인, 큰 표본은 실사용 |
 | `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
-| `web.port` | `8765` | 관리 화면 기본 포트 (충돌 시 CLI `--port` 또는 설정 변경) | — |
+| `web.port` | `8765` | 관리 화면 기본 포트. 이미 쓰이고 있으면 빈 포트로 열고 알림. `--port`로 고른 포트는 바꾸지 않고 오류로 알림 (`docs/design.md` §12.1) | — |
 | `web.default_locale` | `auto` | 관리 화면 기본 언어. `auto`는 브라우저 언어를 따름 (문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |
 | `web.default_theme` | `auto` | 관리 화면 기본 밝기. `auto`는 컴퓨터 설정을 따름 | — |
 | `web.preferences_file` | `preferences.json` | 화면에서 고른 언어·밝기를 저장하는 데이터 폴더 안 파일 | — |
 | `web.preference_choices` | `locale`: `auto`·`ko`·`en`, `theme`: `auto`·`light`·`dark` | 화면에서 고를 수 있는 값. 다른 값은 거절 | 언어 추가 시 |
-| `web.cookie_name` | `gonlith_session` | 일회용 토큰 교환 후 발급하는 `HttpOnly; SameSite=Strict` 세션 쿠키 이름 (`docs/design.md` §12.1) | — |
+| `web.cookie_name` | `gonlith_session` | 일회용 토큰 교환 후 발급하는 `HttpOnly; SameSite=Strict` 세션 쿠키 이름. 뒤에 `_포트`가 붙음 (`docs/design.md` §12.1) | — |
 | `web.token_bytes` | `24` | 192비트 무작위 일회용 접속 토큰·세션 쿠키 엔트로피 (`secrets.token_urlsafe`) | — |
 | `web.history_limit` | `100` | 기록 화면 기본 표시 건수 상한 | — |
 | `web.list_limit` | `200` | 관리 화면 목록 기본 조회 건수 상한 | — |

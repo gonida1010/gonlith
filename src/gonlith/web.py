@@ -50,7 +50,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
     web_settings = settings["web"]
     bound_host = host or web_settings["host"]
     bound_port = port if port is not None else web_settings["port"]
-    cookie_name = web_settings["cookie_name"]
+    cookie_name = f"{web_settings['cookie_name']}_{bound_port}"
     token_bytes = int(web_settings["token_bytes"])
     allowed_hosts = _allowed_hosts(bound_host, bound_port, extra_allowed_hosts)
     launch_token = secrets.token_urlsafe(token_bytes)

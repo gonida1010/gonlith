@@ -1,6 +1,8 @@
 # gonlith 명령줄: MCP 서버 실행(serve), 데이터 폴더 초기화(init), 로그 전체 재검증(verify) (docs/design.md §12.2, §13)
+import errno
 import json
 import os
+import socket
 import sys
 import threading
 import uuid
@@ -24,6 +26,27 @@ def _open_store():
     return Store.open(home, load_settings(home))
 
 
+def _listen(host, port):
+    if sys.platform != "win32":
+        with socket.socket() as probe:
+            if probe.connect_ex((host, port)) == 0:
+                raise OSError(errno.EADDRINUSE, os.strerror(errno.EADDRINUSE))
+    return socket.create_server((host, port))
+
+
+def _open_listener(host, requested, default):
+    port = default if requested is None else requested
+    try:
+        return _listen(host, port)
+    except OSError as error:
+        if requested is not None:
+            typer.echo(f"error: port {port} cannot be used ({error.strerror}). Leave out --port to use any free port.", err=True)
+            raise typer.Exit(1) from error
+    listener = _listen(host, 0)
+    typer.echo(f"Port {port} is used by another program, so Gonlith opened on port {listener.getsockname()[1]}.")
+    return listener
+
+
 def _run_ui(port: int | None, no_browser: bool):
     import uvicorn
 
@@ -32,12 +55,19 @@ def _run_ui(port: int | None, no_browser: bool):
     home = data_home()
     settings = load_settings(home)
     host = settings["web"]["host"]
-    actual_port = port if port is not None else int(settings["web"]["port"])
+    listener = _open_listener(host, port, int(settings["web"]["port"]))
+    actual_port = listener.getsockname()[1]
     web_app = create_web_app(home, settings, default_space=os.environ.get(SPACE_ENV), host=host, port=actual_port)
     typer.echo(f"Gonlith UI: {web_app.state.launch_url}")
     if not no_browser:
         threading.Timer(0.4, webbrowser.open, args=[web_app.state.launch_url]).start()
-    uvicorn.run(web_app, host=host, port=actual_port, log_level="warning")
+    server = uvicorn.Server(uvicorn.Config(web_app, log_level="warning"))
+    try:
+        server.run(sockets=[listener])
+    except KeyboardInterrupt:
+        pass
+    if not server.started:
+        raise typer.Exit(1)
 
 
 @app.callback(invoke_without_command=True)

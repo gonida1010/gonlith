@@ -138,7 +138,8 @@ def test_connects_the_running_program_not_another_one_on_path(tmp_path, monkeypa
     monkeypatch.delenv("UV", raising=False)
     assert resolve_gonlith_command() == (str(running), ["serve"])
     running.unlink()
-    assert resolve_gonlith_command() == (str(other), ["serve"])
+    found, args = resolve_gonlith_command()
+    assert Path(found) == other and args == ["serve"]
     other.unlink()
     with pytest.raises(SetupError):
         resolve_gonlith_command()

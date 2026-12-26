@@ -5,7 +5,7 @@ $env:Path = "$HOME\.local\bin;$env:Path"
 if (-not (Get-Command uv -ErrorAction SilentlyContinue)) {
   Invoke-RestMethod https://astral.sh/uv/install.ps1 | Invoke-Expression
 }
-uv tool install --reinstall-package gonlith $package
+uv tool install --python 3.14 --reinstall-package gonlith $package
 if ($LASTEXITCODE -ne 0) { throw "gonlith could not be installed" }
 uv tool update-shell
 Write-Host "`nGonlith is installed. Open it with:`n  $(uv tool dir --bin)\gonlith.exe"

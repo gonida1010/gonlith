@@ -1,4 +1,7 @@
 # Markdown 거울 폴더의 자동 생성·분류 배치·front matter·수동 편집 수집함 보관·휴지통 제거·hidden 공간 차단·순환 경로 방지를 확인하는 시험 (docs/design.md §7.4)
+import os
+
+from gonlith import mirror, verify
 from gonlith.config import load_settings
 from gonlith.mirror import is_inside_mirror
 from gonlith.service import MemoryService
@@ -92,3 +95,33 @@ def test_mirror_is_independent_of_search_index_and_blocks_path_traversal(home):
         assert "경로 탈출 차단 시험" in mirrored[0].read_text(encoding="utf-8")
     finally:
         service.close()
+
+
+def test_files_held_open_by_another_program_on_windows_do_not_stop_saving(home, monkeypatch):
+    settings = load_settings(home)
+    real_replace = os.replace
+
+    def busy(*_paths):
+        raise PermissionError("in use")
+
+    monkeypatch.setattr(mirror, "FILE_BUSY_ERRORS", (PermissionError,))
+    monkeypatch.setattr(verify, "FILE_BUSY_ERRORS", (PermissionError,))
+    service = MemoryService(home, settings, session="m5")
+    try:
+        service.remember("첫 기억", category="fact", source="conversation", client="test")
+        monkeypatch.setattr(os, "replace", busy)
+        service.remember("파일이 잠긴 동안의 기억", category="fact", source="conversation", client="test")
+        monkeypatch.setattr(verify, "load_checkpoint", busy)
+        service.refresh()
+        assert service.status()["integrity_ok"] is True
+    finally:
+        service.close()
+    monkeypatch.undo()
+    assert os.replace is real_replace
+    reopened = MemoryService(home, settings, session="m6")
+    try:
+        assert reopened.state.ok and len(reopened.state.memories) == 2
+        assert "파일이 잠긴 동안의 기억" in (home / "mirror" / "personal" / "fact.md").read_text(encoding="utf-8")
+        assert verify.load_checkpoint(home / "checkpoint.txt")[1] == reopened.state.size
+    finally:
+        reopened.close()

@@ -75,10 +75,14 @@
 - [ ] S11 진짜 삭제·내보내기
 - [ ] S12 보호 모드 (선택, `docs/protection-mode.md`) · cryptography, webauthn
 - [x] 릴리스 준비 1: README 영어·한국어, 호환표, 설치 스크립트, 자동 시험·배포 설정, 연결 경로 오류 수정 (`docs/measurements/release-install.md`) · uv
+- [x] 첫 자동 시험 실패 수정: 설치 Python 3.14 고정·지원 상한, Windows 시험 (`docs/measurements/release-install.md` §4)
+- [x] 다른 프로그램용 검색 함수 `TextIndex`: 넣기·찾기·지우기 (`docs/design.md` §9.1)
+- [x] 관리 화면 포트가 겹치면 빈 포트로 열기 (`docs/design.md` §12.1)
 - [ ] GitHub에서 macOS·Linux·Windows 자동 시험 통과 확인 후 README의 지원 범위 갱신
 - [ ] PyPI 계정·pending publisher 등록(사용자), 형식 판 1 고정, 설치 스크립트 기본값을 PyPI로 변경 후 첫 릴리스 (D4)
 - [ ] MCPB 묶음을 만들어 Claude Desktop에서 실제 설치 확인 (V5)
 - [ ] Codex 자동 연결 추가 (`~/.codex/config.toml`)
+- [ ] S13 다른 컴퓨터에서 접속: HTTP + 비밀 키, 릴리스와 S10·S11 다음 (V2, `docs/design.md` §16) · mcp
 
 ## 사용자 확인
 

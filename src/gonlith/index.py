@@ -202,34 +202,38 @@ class SearchIndex:
     def indexed_document_positions(self):
         return {row[0] for row in self.connection.execute("SELECT DISTINCT doc_position FROM doc_chunks")}
 
-    def set_document_chunks(self, doc_position, space, chunks, tags, root_hex, *, log_size=0):
+    def delete_chunks(self, cursor, doc_position):
+        chunk_ids = cursor.execute("SELECT chunk_id FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchall()
+        cursor.executemany("DELETE FROM chunk_fts WHERE rowid = ?", chunk_ids)
+        cursor.execute("DELETE FROM doc_chunks WHERE doc_position = ?", (doc_position,))
+
+    def insert_chunks(self, cursor, doc_position, space, chunks, tags=()):
         tags_tokens = " ".join(self.tokenize(" ".join(tags))) if tags else ""
+        for chunk in chunks:
+            cursor.execute(
+                "INSERT INTO doc_chunks(doc_position, chunk_index, space, heading_path, text) VALUES (?, ?, ?, ?, ?)",
+                (doc_position, chunk["chunk_index"], space, chunk["heading_path"], chunk["text"]),
+            )
+            cursor.execute(
+                "INSERT INTO chunk_fts(rowid, content_tokens, heading_tokens, tags_tokens, space, doc_position, chunk_index) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?)",
+                (
+                    cursor.lastrowid,
+                    " ".join(self.tokenize(chunk["text"])),
+                    " ".join(self.tokenize(chunk["heading_path"])),
+                    tags_tokens,
+                    space,
+                    doc_position,
+                    chunk["chunk_index"],
+                ),
+            )
+
+    def set_document_chunks(self, doc_position, space, chunks, tags, root_hex, *, log_size=0):
         cursor = self.connection.cursor()
         cursor.execute("BEGIN IMMEDIATE")
         try:
-            old_ids = [r[0] for r in cursor.execute("SELECT chunk_id FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchall()]
-            for cid in old_ids:
-                cursor.execute("DELETE FROM chunk_fts WHERE rowid = ?", (cid,))
-            cursor.execute("DELETE FROM doc_chunks WHERE doc_position = ?", (doc_position,))
-            for chunk in chunks:
-                cursor.execute(
-                    "INSERT INTO doc_chunks(doc_position, chunk_index, space, heading_path, text) VALUES (?, ?, ?, ?, ?)",
-                    (doc_position, chunk["chunk_index"], space, chunk["heading_path"], chunk["text"]),
-                )
-                cid = cursor.lastrowid
-                cursor.execute(
-                    "INSERT INTO chunk_fts(rowid, content_tokens, heading_tokens, tags_tokens, space, doc_position, chunk_index) "
-                    "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                    (
-                        cid,
-                        " ".join(self.tokenize(chunk["text"])),
-                        " ".join(self.tokenize(chunk["heading_path"])),
-                        tags_tokens,
-                        space,
-                        doc_position,
-                        chunk["chunk_index"],
-                    ),
-                )
+            self.delete_chunks(cursor, doc_position)
+            self.insert_chunks(cursor, doc_position, space, chunks, tags)
             self._update_root_monotonic(cursor, root_hex, log_size)
             cursor.execute("COMMIT")
         except BaseException:
@@ -237,18 +241,7 @@ class SearchIndex:
             raise
 
     def remove_document(self, doc_position, root_hex, *, log_size=0):
-        cursor = self.connection.cursor()
-        cursor.execute("BEGIN IMMEDIATE")
-        try:
-            old_ids = [r[0] for r in cursor.execute("SELECT chunk_id FROM doc_chunks WHERE doc_position = ?", (doc_position,)).fetchall()]
-            for cid in old_ids:
-                cursor.execute("DELETE FROM chunk_fts WHERE rowid = ?", (cid,))
-            cursor.execute("DELETE FROM doc_chunks WHERE doc_position = ?", (doc_position,))
-            self._update_root_monotonic(cursor, root_hex, log_size)
-            cursor.execute("COMMIT")
-        except BaseException:
-            cursor.execute("ROLLBACK")
-            raise
+        self.set_document_chunks(doc_position, "", (), (), root_hex, log_size=log_size)
 
     def rebuild_documents(self, documents, chunk_provider, root_hex, *, log_size=0):
         prepared = [(pos, documents[pos], chunk_provider(pos)) for pos in sorted(documents)]
@@ -258,28 +251,7 @@ class SearchIndex:
             cursor.execute("DELETE FROM chunk_fts")
             cursor.execute("DELETE FROM doc_chunks")
             for pos, doc, chunks in prepared:
-                if not chunks:
-                    continue
-                tags_tokens = " ".join(self.tokenize(" ".join(doc.get("tags", ())))) if doc.get("tags") else ""
-                for chunk in chunks:
-                    cursor.execute(
-                        "INSERT INTO doc_chunks(doc_position, chunk_index, space, heading_path, text) VALUES (?, ?, ?, ?, ?)",
-                        (pos, chunk["chunk_index"], doc["space"], chunk["heading_path"], chunk["text"]),
-                    )
-                    cid = cursor.lastrowid
-                    cursor.execute(
-                        "INSERT INTO chunk_fts(rowid, content_tokens, heading_tokens, tags_tokens, space, doc_position, chunk_index) "
-                        "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                        (
-                            cid,
-                            " ".join(self.tokenize(chunk["text"])),
-                            " ".join(self.tokenize(chunk["heading_path"])),
-                            tags_tokens,
-                            doc["space"],
-                            pos,
-                            chunk["chunk_index"],
-                        ),
-                    )
+                self.insert_chunks(cursor, pos, doc["space"], chunks, doc.get("tags", ()))
             self._set_meta(cursor, "chunker", self.chunker)
             self._update_root_monotonic(cursor, root_hex, log_size)
             cursor.execute("COMMIT")

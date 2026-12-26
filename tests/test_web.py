@@ -1,8 +1,12 @@
 # 로컬 관리 화면 Starlette 앱의 보안(Host·Origin·일회용 토큰 쿠키)과 검색·보기·편집·휴지통·복구·이력·되돌리기·AI가 아는 나 흐름을 확인하는 시험 (docs/design.md §12.1)
+import re
+import socket
+
 import pytest
 from starlette.testclient import TestClient
 from typer.testing import CliRunner
 
+from gonlith.cli import _open_listener
 from gonlith.cli import app as cli_app
 from gonlith.config import load_settings
 from gonlith.service import MemoryService
@@ -125,7 +129,6 @@ def test_language_and_theme_are_remembered_and_wrong_values_refused(web_client, 
 
 
 def test_both_languages_have_every_text_the_screen_uses():
-    import re
     from importlib.resources import files
 
     from gonlith.web import load_i18n
@@ -139,3 +142,28 @@ def test_both_languages_have_every_text_the_screen_uses():
     assert set(texts["ko"]) == set(texts["en"]) and used <= set(texts["ko"])
     for key in used:
         assert set(re.findall(r"{\w+}", texts["ko"][key])) == set(re.findall(r"{\w+}", texts["en"][key])), key
+
+
+@pytest.mark.parametrize("address", ["127.0.0.1", "0.0.0.0"])
+def test_busy_default_port_falls_back_to_a_free_one_but_a_requested_port_is_refused(home, capsys, address):
+    with socket.create_server((address, 0)) as other:
+        busy = other.getsockname()[1]
+        with _open_listener("127.0.0.1", None, busy) as listener:
+            assert listener.getsockname()[1] != busy
+        assert str(busy) in capsys.readouterr().out
+        refused = CliRunner().invoke(cli_app, ["--port", str(busy), "--no-browser"])
+        assert refused.exit_code == 1 and f"port {busy} cannot be used" in refused.stderr
+    with _open_listener("127.0.0.1", None, busy) as listener:
+        assert listener.getsockname()[1] == busy
+    assert capsys.readouterr().out == ""
+
+
+def test_two_screens_on_different_ports_do_not_sign_each_other_out(home):
+    names = set()
+    for port in (8765, 8766):
+        app = create_web_app(home, load_settings(home), host="127.0.0.1", port=port)
+        with TestClient(app, base_url=f"http://127.0.0.1:{port}") as client:
+            client.get(f"/auth?token={app.state.launch_token}")
+            assert client.get("/api/status").status_code == 200
+            names |= set(client.cookies.keys())
+    assert len(names) == 2

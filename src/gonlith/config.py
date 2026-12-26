@@ -13,6 +13,7 @@ APP_NAME = "gonlith"
 DEFAULTS_RESOURCE = "defaults.toml"
 USER_CONFIG_FILE = "config.toml"
 WEIGHTS_FILE = "weights.bin"
+FILE_BUSY_ERRORS = (PermissionError,) if os.name == "nt" else ()
 
 
 def data_home():
@@ -61,8 +62,12 @@ def _deep_merge(base, overrides):
     return base
 
 
+def default_settings():
+    return tomllib.loads(files("gonlith").joinpath(DEFAULTS_RESOURCE).read_text(encoding="utf-8"))
+
+
 def load_settings(home):
-    settings = tomllib.loads(files("gonlith").joinpath(DEFAULTS_RESOURCE).read_text(encoding="utf-8"))
+    settings = default_settings()
     user_file = Path(home) / USER_CONFIG_FILE
     if user_file.is_file():
         _deep_merge(settings, tomllib.loads(user_file.read_text(encoding="utf-8")))

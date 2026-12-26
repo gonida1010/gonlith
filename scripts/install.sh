@@ -5,6 +5,6 @@ PATH="$HOME/.local/bin:$PATH"
 if ! command -v uv >/dev/null 2>&1; then
   curl -LsSf https://astral.sh/uv/install.sh | sh
 fi
-uv tool install --reinstall-package gonlith "$package"
+uv tool install --python 3.14 --reinstall-package gonlith "$package"
 uv tool update-shell || true
 printf '\nGonlith is installed. Open it with:\n  %s/gonlith\n' "$(uv tool dir --bin)"

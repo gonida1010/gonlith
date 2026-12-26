@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 from gonlith import entries
+from gonlith.config import FILE_BUSY_ERRORS
 from gonlith.merkle import Frontier, leaf_hash
 
 
@@ -116,6 +117,8 @@ def save_checkpoint(path, state):
 def check_checkpoint(state, path):
     try:
         saved = load_checkpoint(path)
+    except FILE_BUSY_ERRORS:
+        return []
     except (OSError, ValueError) as error:
         return [Problem(0, f"checkpoint file is invalid: {error}")]
     if saved is None:
@@ -146,7 +149,10 @@ def sync_checkpoint(path, state):
     except (OSError, ValueError):
         return
     if saved is None or (saved[0] == state.origin and state.size > saved[1]):
-        save_checkpoint(path, state)
+        try:
+            save_checkpoint(path, state)
+        except FILE_BUSY_ERRORS:
+            return
 
 
 def _fail(state, position, reason):

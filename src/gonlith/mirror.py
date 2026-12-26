@@ -8,6 +8,8 @@ import re
 import shutil
 import tempfile
 
+from gonlith.config import FILE_BUSY_ERRORS
+
 SCHEMA = """
 CREATE TABLE IF NOT EXISTS mirror_manifest (
     rel_path TEXT PRIMARY KEY,
@@ -234,21 +236,27 @@ class MarkdownMirror:
             target = self._target_path(rel_path)
             new_hash = _sha256_bytes(payload)
             expected_hash = manifest.get(rel_path)
-            if target.is_file() and _sha256_bytes(target.read_bytes()) == new_hash:
-                if expected_hash != new_hash:
-                    manifest_updates[rel_path] = new_hash
+            try:
+                if target.is_file() and _sha256_bytes(target.read_bytes()) == new_hash:
+                    if expected_hash != new_hash:
+                        manifest_updates[rel_path] = new_hash
+                    continue
+                self._preserve_if_edited(rel_path, target, expected_hash, preserved)
+                _atomic_write(target, payload)
+            except FILE_BUSY_ERRORS:
                 continue
-            self._preserve_if_edited(rel_path, target, expected_hash, preserved)
-            _atomic_write(target, payload)
             manifest_updates[rel_path] = new_hash
             written += 1
 
         for rel_path in sorted(candidate_removals):
             target = self._target_path(rel_path)
-            self._preserve_if_edited(rel_path, target, manifest.get(rel_path), preserved)
-            if target.is_file():
-                target.unlink()
-                removed += 1
+            try:
+                self._preserve_if_edited(rel_path, target, manifest.get(rel_path), preserved)
+                if target.is_file():
+                    target.unlink()
+                    removed += 1
+            except FILE_BUSY_ERRORS:
+                continue
             manifest_deletes.append(rel_path)
 
         if manifest_updates or manifest_deletes:

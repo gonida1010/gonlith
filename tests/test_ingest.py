@@ -1,5 +1,7 @@
 # 문서 수집(md·txt·pdf·docx·HTML·URL SSRF 방어), 스캔 PDF 감지, Contextual Chunking A/B, MCP ingest·Tasks, 웹 업로드를 확인하는 시험 (docs/design.md §8)
 import io
+import os
+import sys
 import zipfile
 
 import anyio
@@ -296,19 +298,23 @@ def test_transcript_srt_vtt_and_ai_chat_exports_ingest_and_search(tmp_path, home
 
 
 def test_audio_ingest_uses_local_asr_adapter_and_does_not_keep_audio_blob_by_default(tmp_path, home):
-    import stat
-
-    fake_asr = tmp_path / "fake-whisper"
-    fake_asr.write_text(
-        "#!/bin/sh\n"
-        'out=""\n'
-        'while [ $# -gt 0 ]; do\n'
-        '  if [ "$1" = "-of" ]; then out="$2"; shift 2; else shift 1; fi\n'
-        "done\n"
-        'printf "1\\n00:00:00,000 --> 00:00:03,000\\n음성 메모: 내일 오후 세 시 치과 예약.\\n" > "${out}.srt"\n',
+    script = tmp_path / "fake_whisper.py"
+    script.write_text(
+        "import sys\n"
+        "from pathlib import Path\n"
+        "out = sys.argv[sys.argv.index('-of') + 1]\n"
+        "text = '1\\n00:00:00,000 --> 00:00:03,000\\n음성 메모: 내일 오후 세 시 치과 예약.\\n'\n"
+        "Path(out + '.srt').write_text(text, encoding='utf-8')\n"
+        "sys.stdout.buffer.write(text.encode('utf-8'))\n",
         encoding="utf-8",
     )
-    fake_asr.chmod(fake_asr.stat().st_mode | stat.S_IXUSR)
+    if os.name == "nt":
+        fake_asr = tmp_path / "fake-whisper.cmd"
+        fake_asr.write_text(f'@"{sys.executable}" "{script}" %*\n', encoding="utf-8")
+    else:
+        fake_asr = tmp_path / "fake-whisper"
+        fake_asr.write_text(f'#!/bin/sh\nexec "{sys.executable}" "{script}" "$@"\n', encoding="utf-8")
+        fake_asr.chmod(0o755)
     fake_model = tmp_path / "ggml-dummy.bin"
     fake_model.write_bytes(b"model")
     audio_file = tmp_path / "memo.wav"

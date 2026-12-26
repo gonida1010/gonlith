@@ -219,7 +219,7 @@ def test_missing_folder_is_skipped_without_losing_documents(tmp_path, vault, ser
     assert len(found(service, "라일락")) == 1 and len(found(service, "해바라기")) == 1
 
 
-@pytest.mark.skipif(os.geteuid() == 0, reason="root ignores directory permissions")
+@pytest.mark.skipif(os.name == "nt" or os.geteuid() == 0, reason="needs directory permissions that block reading")
 @pytest.mark.parametrize("locked", ["", "private"])
 def test_unreadable_directory_is_not_mistaken_for_deleted_files(vault, service, manager, locked):
     (vault / "private").mkdir()
