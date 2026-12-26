@@ -305,7 +305,7 @@ def test_search_without_a_match_offers_own_pinned_and_recent_memories_marked_as_
     async def steps(client):
         await client.call_tool("remember", {"content": "땅콩 알레르기가 있다"})
         await client.call_tool("remember", {"content": "zebra page text", "source": "web"})
-        await client.call_tool("remember", {"content": "old plan", "valid_to": "2020-01-01"})
+        await client.call_tool("remember", {"content": "old\nplan", "valid_to": "2020-01-01"})
         missed = await client.call_tool("search", {"query": "qqqq"})
         dated = await client.call_tool("search", {"query": "qqqq", "as_of": "2026-01-01"})
         documents = await client.call_tool("search", {"query": "qqqq", "kinds": ["document"]})
@@ -314,14 +314,46 @@ def test_search_without_a_match_offers_own_pinned_and_recent_memories_marked_as_
 
     missed, dated, documents, matched = run(app, steps)
     assert missed.structured_content["results"] == []
-    assert [item["content"] for item in missed.structured_content["not_matches"]] == ["old plan", "땅콩 알레르기가 있다"]
+    assert [item["content"] for item in missed.structured_content["not_matches"]] == ["old\nplan", "땅콩 알레르기가 있다"]
     assert text_of(missed).startswith("0 result(s)")
-    assert settings["text"]["no_match_notice"] in text_of(missed)
-    assert "땅콩" in text_of(missed) and "zebra" not in text_of(missed)
+    assert text_of(missed).endswith(settings["text"]["no_match_notice"] + "\n- #3 old plan\n- #1 땅콩 알레르기가 있다")
+    assert "zebra" not in text_of(missed)
     assert [item["content"] for item in dated.structured_content["not_matches"]] == ["땅콩 알레르기가 있다"]
     assert documents.structured_content["not_matches"] == []
     assert matched.structured_content["not_matches"] == []
     assert settings["text"]["no_match_notice"] not in text_of(matched)
+
+
+def test_results_that_share_few_words_with_the_query_are_kept_and_other_memories_are_added(server):
+    app, settings = server
+
+    async def steps(client):
+        peanut = await client.call_tool("remember", {"content": "땅콩 알레르기가 있다"})
+        spicy = await client.call_tool("remember", {"content": "매운 음식을 잘 못 먹는다"})
+        car = await client.call_tool("remember", {"content": "전기차를 몬다", "search_words": ["무슨 자동차 타는지"]})
+        weak = await client.call_tool("search", {"query": "피해야 하는 음식"})
+        strong = await client.call_tool("search", {"query": "매운 음식"})
+        by_search_words = await client.call_tool("search", {"query": "무슨 자동차"})
+        return [item.structured_content["id"] for item in (peanut, spicy, car)], weak, strong, by_search_words
+
+    (peanut, spicy, car), weak, strong, by_search_words = run(app, steps)
+    assert [item["id"] for item in weak.structured_content["results"]] == [spicy]
+    assert [item["id"] for item in weak.structured_content["not_matches"]] == [car, peanut]
+    assert text_of(weak).startswith("1 result(s)")
+    assert text_of(weak).index("매운") < text_of(weak).index(settings["text"]["no_match_notice"]) < text_of(weak).index("땅콩")
+    assert strong.structured_content["not_matches"] == by_search_words.structured_content["not_matches"] == []
+    assert [item["id"] for item in by_search_words.structured_content["results"]] == [car]
+
+
+def test_nothing_is_offered_when_the_store_has_no_other_memories(server):
+    app, settings = server
+
+    async def steps(client):
+        return await client.call_tool("search", {"query": "qqqq"})
+
+    empty = run(app, steps)
+    assert empty.structured_content["not_matches"] == []
+    assert settings["text"]["no_match_notice"] not in text_of(empty)
 
 
 @pytest.mark.parametrize("server", [{"search": {"no_match_pinned": 1, "no_match_recent": 2}}], indirect=True)
@@ -341,9 +373,14 @@ def test_pinned_memories_come_first_and_each_group_is_limited(server):
     assert [item["id"] for item in missed.structured_content["not_matches"]] == [ids[1], ids[4], ids[3]]
 
 
-@pytest.mark.parametrize("server", [{"search": {"no_match_max_chars": 700}}], indirect=True)
-def test_memories_offered_without_a_match_respect_the_character_budget(server):
-    app, _ = server
+@pytest.mark.parametrize(
+    "server",
+    [{"search": {"no_match_max_chars": 700}}, {"search": {"no_match_max_chars": 9000, "max_output_chars": 760}}],
+    indirect=True,
+)
+def test_other_memories_respect_both_character_limits(server):
+    app, settings = server
+    limit = min(settings["search"]["no_match_max_chars"], settings["search"]["max_output_chars"])
 
     async def steps(client):
         for word in ("one", "two", "three"):
@@ -352,7 +389,8 @@ def test_memories_offered_without_a_match_respect_the_character_budget(server):
         return await client.call_tool("search", {"query": "qqqq"})
 
     missed = run(app, steps)
-    assert len(text_of(missed)) <= 700
+    listing = text_of(missed)[text_of(missed).index(settings["text"]["no_match_notice"]) :]
+    assert len(listing) <= limit and len(text_of(missed)) <= settings["search"]["max_output_chars"]
     assert 0 < len(missed.structured_content["not_matches"]) < 3
     assert not any(item["content"].startswith("long") for item in missed.structured_content["not_matches"])
     assert missed.structured_content["omitted"] == 0
@@ -376,7 +414,7 @@ def test_made_up_space_falls_back_to_the_current_space_and_says_so(server):
     assert created.structured_content["space"] == reused.structured_content["space"] == "travel"
     assert "There is no space" not in text_of(created) + text_of(reused)
     assert outside.structured_content["results"] == []
-    assert all(item["space"] == "personal" for item in outside.structured_content["not_matches"])
+    assert "여권" not in text_of(outside) and "여행" not in text_of(outside)
     assert len(inside.structured_content["results"]) == 1
 
 

@@ -503,7 +503,22 @@ class MemoryService:
                 self._recent_external_ids.append(item["id"])
         if not self.state.ok:
             warnings.append(f"store integrity problems: {len(self.state.problems)} (run `gonlith verify`)")
-        return {"results": results, "warnings": warnings, "spaces": scope, "ranking": ranking}
+        return {
+            "results": results,
+            "warnings": warnings,
+            "spaces": scope,
+            "ranking": ranking,
+            "weak_match": not results or (ranking == "keyword" and self._is_weak_match(query, results)),
+        }
+
+    def _is_weak_match(self, query, results):
+        wanted = set(self.index.tokenize(query))
+        texts = (
+            " ".join([item["content"], item["category"], *item["tags"], *item.get("search_words", ()), str(item.get("heading_path") or "")])
+            for item in results
+        )
+        best = max(len(wanted & set(self.index.tokenize(text))) for text in texts)
+        return best < self.settings["search"]["weak_match_share"] * len(wanted)
 
     def known_space(self, space):
         self.refresh()
@@ -511,13 +526,13 @@ class MemoryService:
             return True
         return any(item["space"] == space for items in (self.state.memories, self.state.documents) for item in items.values())
 
-    def no_match_memories(self, spaces, *, as_of=None):
+    def no_match_memories(self, spaces, *, as_of=None, skip=()):
         options = self.settings["search"]
         room = {True: options["no_match_pinned"], False: options["no_match_recent"]}
         chosen = {True: [], False: []}
         for position, memory in sorted(self._active().items(), reverse=True):
             group = chosen[bool(memory["pinned"])]
-            if memory["space"] not in spaces or memory["origin"] == "external" or len(group) >= room[bool(memory["pinned"])]:
+            if position in skip or memory["space"] not in spaces or memory["origin"] == "external" or len(group) >= room[bool(memory["pinned"])]:
                 continue
             if as_of is not None and not entries.instant_matches_window(as_of, memory["valid_from"], memory["valid_to"]):
                 continue

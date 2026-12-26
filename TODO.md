@@ -84,7 +84,8 @@
 - [x] MCPB 묶음 만들기와 풀어서 실행 확인 (`docs/measurements/release-install.md` §7) · mcpb 형식 0.4, uv
 - [x] 로컬 모델 5종으로 저장→찾기→답하기 전체 과정 재측정 (`docs/measurements/s2-mcp-core.md` §7) · ollama
 - [x] 검색 결과가 없을 때와 AI가 없는 공간 이름을 쓸 때의 처리 개선, 로컬 모델 5종으로 재측정 (`docs/measurements/s2-mcp-core.md` §8) · ollama
-- [ ] 기억이 많을 때 단어 검색이 관계없는 기억만 내놓는 문제 줄이기 (`docs/measurements/s2-mcp-core.md` §8)
+- [x] 기억이 많을 때 단어 검색이 관계없는 기억만 내놓는 문제 줄이기 (`docs/measurements/s2-mcp-core.md` §9) · ollama
+- [ ] AI가 검색하지 않고 답하는 문제 줄이기: 안내문·도구 설명 비교 (`docs/measurements/s2-mcp-core.md` §9) · ollama
 - [x] Antigravity 자동 연결 추가와 Gemini CLI 오탐지 수정 (`docs/measurements/release-install.md` §2)
 - [ ] Claude Code·Antigravity VS Code 확장 대화창에서 저장·찾기 확인 (`docs/measurements/release-install.md` §2)
 - [ ] MCPB 묶음을 Claude Desktop에서 실제 설치 확인 (V5)

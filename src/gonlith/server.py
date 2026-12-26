@@ -238,12 +238,23 @@ def _public_fields(memory):
     return {key: memory[key] for key in keys}
 
 
-def _render_search_text(spaces, notices, blocks, omitted, text_settings, *, matched=True):
-    header = f"{len(blocks) if matched else 0} result(s) in spaces {spaces}"
+def _render_search_text(spaces, notices, blocks, omitted, text_settings):
+    header = f"{len(blocks)} result(s) in spaces {spaces}"
     lines = [header, *notices]
     if omitted:
         lines.append(text_settings["omitted_notice"].format(count=omitted))
     return "\n\n".join(["\n".join(lines), *blocks])
+
+
+def _render_other_memories(memories, room, text_settings):
+    text = "\n\n" + text_settings["no_match_notice"]
+    shown = []
+    for memory in memories:
+        line = f"\n- #{memory['id']} {' '.join(memory['content'].split())}"
+        if len(text) + len(line) <= room:
+            shown.append(memory)
+            text += line
+    return (shown, text) if shown else ([], "")
 
 
 def _render_profile(profile_data, text_settings, max_output_chars):
@@ -687,38 +698,36 @@ def build_server(service, settings):
             found = service.search(query, spaces=spaces, limit=effective_limit, as_of=as_of, kinds=kinds)
         except ServiceError as error:
             return _error(str(error))
-        matched = bool(found["results"])
-        nearby = [] if matched or (kinds and "memory" not in kinds) else service.no_match_memories(found["spaces"], as_of=as_of)
         nonce = secrets.token_hex(text_settings["nonce_bytes"])
         notices = list(found["warnings"])
         if space_notice:
             notices.append(space_notice)
-        if nearby:
-            notices.append(text_settings["no_match_notice"])
         if any(memory["origin"] == "external" for memory in found["results"]):
             notices.append(text_settings["external_notice"])
-        max_chars = search_settings["max_output_chars" if matched else "no_match_max_chars"]
+        max_chars = search_settings["max_output_chars"]
         total = len(found["results"])
         kept, blocks = [], []
-        for memory in found["results"] or nearby:
+        for memory in found["results"]:
             block = _render_memory(memory, text_settings, nonce)
             next_blocks = [*blocks, block]
-            next_omitted = max(0, total - len(next_blocks))
-            candidate_text = _render_search_text(
-                found["spaces"], notices, next_blocks, next_omitted, text_settings, matched=matched
-            )
+            next_omitted = total - len(next_blocks)
+            candidate_text = _render_search_text(found["spaces"], notices, next_blocks, next_omitted, text_settings)
             if len(candidate_text) > max_chars:
-                if matched:
-                    break
-                continue
+                break
             kept.append(memory)
             blocks = next_blocks
-        omitted = max(0, total - len(kept))
-        text = _render_search_text(found["spaces"], notices, blocks, omitted, text_settings, matched=matched)
-        shown = [_public_fields(memory) for memory in kept]
+        omitted = total - len(kept)
+        text = _render_search_text(found["spaces"], notices, blocks, omitted, text_settings)
+        others = []
+        if found["weak_match"] and (not kinds or "memory" in kinds):
+            room = min(search_settings["no_match_max_chars"], max_chars - len(text))
+            others, listing = _render_other_memories(
+                service.no_match_memories(found["spaces"], as_of=as_of, skip={memory["id"] for memory in kept}), room, text_settings
+            )
+            text += listing
         structured = {
-            "results": shown if matched else [],
-            "not_matches": [] if matched else shown,
+            "results": [_public_fields(memory) for memory in kept],
+            "not_matches": [{"id": memory["id"], "content": memory["content"]} for memory in others],
             "warnings": found["warnings"],
             "spaces": found["spaces"],
             "omitted": omitted,

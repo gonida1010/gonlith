@@ -50,8 +50,9 @@
 | `search.max_output_chars` | `50000` | Claude Code는 텍스트 결과가 5만 자를 넘으면 대화 대신 파일로 뺀다 ([MCP 출력 제한](https://code.claude.com/docs/en/mcp-servers), 2026-11-21 확인) | 다른 클라이언트 제한 확인 시 (V4) |
 | `search.bm25_weights` | `[1.0, 1.5, 0.5]` | FTS5 BM25F 컬럼 가중치(`content`, `tags`, `category`). 명시 태그는 본문보다 높게, 분류는 보조 가중치로 시작 (`docs/design.md` §9) | S2·S7 평가셋 측정으로 조정 |
 | `search.pinned_boost` | `1.5` | 단어 검색에서 중요(`pinned`) 기억의 점수 승수 (`docs/design.md` §7.2, §9) | 정리 단계(S8) 이후 |
-| `search.no_match_pinned`, `search.no_match_recent` | `5`, `30` | AI 검색 결과가 0개일 때 함께 주는 중요 기억과 최근 기억의 최대 개수. 최근 30개면 기억 30개 이하 저장소에서 답이 항상 들어가고 100개에서는 39%. 5개면 각각 10%, 6% (`docs/measurements/s2-mcp-core.md` §8). 중요 5개는 판단값. `0`이면 주지 않음 | 실제 사용 |
-| `search.no_match_max_chars` | `4000` | 위 응답의 글자 수 상한. 짧은 기억 30개가 약 2,700자. 긴 기억은 건너뜀. 판단값 | 실제 사용 |
+| `search.weak_match_share` | `0.4` | 가장 잘 맞는 결과가 질문의 낱말 조각 중 이 비율보다 적게 겹치면 약한 결과로 보고 다른 기억을 덧붙임. 조정용 질문에서 골라 검증용에서 관계없는 결과의 75~94%를 가려냄 (`docs/measurements/s2-mcp-core.md` §9) | 실제 사용 |
+| `search.no_match_pinned`, `search.no_match_recent` | `5`, `100` | 결과가 없거나 약할 때 덧붙이는 중요 기억과 최근 기억의 최대 개수. 100은 짧은 기억이 아래 글자 수에 담기는 만큼. 중요 5개는 판단값. 둘 다 `0`이면 덧붙이지 않음 (`docs/measurements/s2-mcp-core.md` §9) | 실제 사용 |
+| `search.no_match_max_chars` | `4000` | 덧붙이는 목록의 글자 수 상한. 합성 기억 100개가 약 3,700자. 남은 자리에 안 들어가는 긴 기억은 건너뜀. 판단값 | 실제 사용 |
 | `semantic.model` | `kure-v2` | 의미 검색 모델 자산 이름 (`src/gonlith/models/`). 후보 6종 중 선택 (`docs/measurements/s7-semantic-search.md` §2) | 새 한국어 모델 공개 시 |
 | `semantic.models_dir`, `semantic.database_file` | `models`, `semantic.db` | 데이터 폴더 안의 모델 폴더와 벡터 파일. 둘 다 지워도 다시 만들 수 있음 (`docs/design.md` §9) | — |
 | `semantic.base_url` | Hugging Face 고정 커밋 주소 | 모델 카드의 공식 배포처. 받은 파일은 `recipe.json`의 SHA-256과 대조 | — |

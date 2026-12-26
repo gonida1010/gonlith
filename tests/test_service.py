@@ -300,3 +300,11 @@ def test_search_words_are_indexed_again_when_the_index_is_rebuilt(home, settings
     reopened = MemoryService(home, settings, session="s2")
     assert ids(reopened.search("직업", limit=5)) == [saved]
     reopened.close()
+
+
+def test_few_shared_words_are_not_called_weak_when_search_by_meaning_ranked_the_results(service, monkeypatch):
+    position = save(service, "땅콩 알레르기가 있다")["id"]
+    monkeypatch.setattr(service, "_candidates", lambda *args, **kwargs: ([(position, 0.9)], [], "semantic"))
+    assert service.search("피해야 하는 음식", limit=5)["weak_match"] is False
+    monkeypatch.setattr(service, "_candidates", lambda *args, **kwargs: ([(position, 0.9)], [], "keyword"))
+    assert service.search("피해야 하는 음식", limit=5)["weak_match"] is True
