@@ -47,13 +47,16 @@ def _expand_user(path_text, user_home=None):
 def resolve_gonlith_command(executable_override=None):
     if executable_override:
         return str(Path(executable_override).expanduser().resolve()), ["serve"]
-    found = shutil.which("gonlith")
-    if found:
-        return str(Path(found).resolve()), ["serve"]
-    sibling = Path(sys.executable).resolve().parent / "gonlith"
-    if sibling.is_file():
-        return str(sibling), ["serve"]
-    return str(Path(sys.executable).resolve()), ["-m", "gonlith", "serve"]
+    program = Path(sys.executable).parent / ("gonlith.exe" if _platform_key() == "win32" else "gonlith")
+    if not program.is_file():
+        found = shutil.which("gonlith")
+        if not found:
+            raise SetupError(f"no gonlith program next to {sys.executable} or on PATH; reinstall gonlith")
+        program = Path(found)
+    uv = os.environ.get("UV")
+    if uv and any((folder / "CACHEDIR.TAG").is_file() for folder in program.parents[2:]):
+        return uv, ["tool", "run", "gonlith", "serve"]
+    return str(program), ["serve"]
 
 
 def _target_config(client_id, spec, *, platform_key, user_home=None, project_dir=None):

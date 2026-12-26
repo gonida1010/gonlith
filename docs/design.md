@@ -414,7 +414,8 @@
 
 **걸림을 없애는 규칙:**
 * 서버 시작이 빨라야 한다. 무거운 모듈(임베딩·변환기)은 처음 쓸 때 불러온다. 시작 시간을 측정 항목으로 둔다.
-* 클라이언트 설정에는 실행 파일을 절대 경로로 적는다. 클라이언트마다 다른 `PATH`를 피하기 위함이다.
+* 클라이언트 설정에는 실행 파일을 절대 경로로 적는다. 클라이언트마다 다른 `PATH`를 피하기 위함이다. 지금 실행 중인 프로그램을 먼저 쓰고, `PATH`의 다른 gonlith는 그것이 없을 때만 쓴다.
+* `uvx gonlith`처럼 한 번만 실행한 경우 프로그램이 uv 캐시 안에 있어 나중에 사라질 수 있다. 이때는 캐시 경로 대신 `uv tool run gonlith serve`를 적는다.
 * `stdout`에는 MCP 메시지만 쓴다. 로그는 파일과 `stderr`로 보낸다.
 * 아래 정보는 자주 바뀌므로 코드가 아니라 **설정 데이터 파일**에 둔다. 출처 링크와 확인 날짜를 붙인다:
   * 클라이언트별 설정 파일 위치·형식
@@ -578,9 +579,11 @@ PyPI JSON API 조회 (확인, 2026-11-20·21). 근거: `docs/research.md` §6·�
 | S12 | 보호 모드 (선택) | `docs/protection-mode.md` 기준 재설계 |
 
 **릴리스 체크리스트 (D4):**
-* PyPI·MCPB 배포
-* 설치 스크립트
-* README (호환표, 정직한 한계)
+* PyPI 배포: 버전 태그를 올리면 `.github/workflows/release.yml`이 시험·빌드 후 Trusted Publishing으로 올린다. 저장된 비밀값은 없다
+* MCPB 배포: Claude Desktop에서 실제 설치를 확인한 뒤
+* 설치 스크립트: `scripts/install.sh`(macOS·Linux), `scripts/install.ps1`(Windows). PyPI에 올리기 전에는 GitHub의 main을 설치한다
+* README: 영어 `README.md`, 한국어 `README.ko.md` (호환표, 정직한 한계). 두 문서는 같은 내용으로 함께 고친다
+* 세 운영체제 시험: `.github/workflows/test.yml`
 * `docs/format.md` 형식 판 1 고정
 
 **첫 릴리스 범위 (확정, D4·D12):** S0~S6 + S3a + S8 + S5b(대본 가져오기는 필수, 녹음 음성 인식은 선택 설치이며 CER 측정 통과 시). 릴리스는 소스 공개와 다르다. "설치해서 쓰세요"라고 내놓는 첫 버전이고, 이때부터 데이터 형식을 고정한다. 판단 근거는 사용자가 말한 세 기둥이다:

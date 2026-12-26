@@ -74,7 +74,11 @@
 - [ ] S10 공간 공개 범위, 기존 기억 가져오기
 - [ ] S11 진짜 삭제·내보내기
 - [ ] S12 보호 모드 (선택, `docs/protection-mode.md`) · cryptography, webauthn
-- [ ] 릴리스 체크리스트: PyPI·MCPB·설치 스크립트·README·호환표·형식 판 1 고정 (D4, V5)
+- [x] 릴리스 준비 1: README 영어·한국어, 호환표, 설치 스크립트, 자동 시험·배포 설정, 연결 경로 오류 수정 (`docs/measurements/release-install.md`) · uv
+- [ ] GitHub에서 macOS·Linux·Windows 자동 시험 통과 확인 후 README의 지원 범위 갱신
+- [ ] PyPI 계정·pending publisher 등록(사용자), 형식 판 1 고정, 설치 스크립트 기본값을 PyPI로 변경 후 첫 릴리스 (D4)
+- [ ] MCPB 묶음을 만들어 Claude Desktop에서 실제 설치 확인 (V5)
+- [ ] Codex 자동 연결 추가 (`~/.codex/config.toml`)
 
 ## 사용자 확인
 

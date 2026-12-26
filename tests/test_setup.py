@@ -1,6 +1,7 @@
 # 클라이언트 자동 탐지·백업 후 설정 연결/해제·프로젝트 공간 자동 채움·doctor 라이브 진단을 확인하는 시험 (docs/design.md §11.2, §11.4)
 import json
 from pathlib import Path
+import sys
 
 import pytest
 from starlette.testclient import TestClient
@@ -8,7 +9,7 @@ from typer.testing import CliRunner
 
 from gonlith.cli import app as cli_app
 from gonlith.config import load_settings
-from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client, load_clients_catalog, run_doctor
+from gonlith.setup import SetupError, connect_client, detect_clients, disconnect_client, load_clients_catalog, resolve_gonlith_command, run_doctor
 from gonlith.web import create_web_app
 
 
@@ -115,3 +116,45 @@ def test_web_clients_endpoints_connect_disconnect_and_doctor(tmp_path, home):
 
         doc = client.get("/api/doctor")
         assert doc.status_code == 200 and doc.json()["ok"] is True
+
+
+def _fake_program(folder):
+    folder.mkdir(parents=True)
+    program = folder / ("gonlith.exe" if sys.platform == "win32" else "gonlith")
+    program.write_text("", encoding="utf-8")
+    program.chmod(0o755)
+    return program
+
+
+def test_connects_the_running_program_not_another_one_on_path(tmp_path, monkeypatch):
+    running = _fake_program(tmp_path / "running" / "bin")
+    other = _fake_program(tmp_path / "other" / "bin")
+    base = tmp_path / "base" / "python"
+    base.parent.mkdir()
+    base.write_text("", encoding="utf-8")
+    (running.parent / "python").symlink_to(base)
+    monkeypatch.setattr(sys, "executable", str(running.parent / "python"))
+    monkeypatch.setenv("PATH", str(other.parent))
+    monkeypatch.delenv("UV", raising=False)
+    assert resolve_gonlith_command() == (str(running), ["serve"])
+    running.unlink()
+    assert resolve_gonlith_command() == (str(other), ["serve"])
+    other.unlink()
+    with pytest.raises(SetupError):
+        resolve_gonlith_command()
+
+
+def test_one_off_uvx_run_is_not_connected_by_its_cache_path(tmp_path, monkeypatch):
+    cache = tmp_path / "cache"
+    cached = _fake_program(cache / "archive-v0" / "abc" / "bin")
+    (cache / "CACHEDIR.TAG").write_text("", encoding="utf-8")
+    monkeypatch.setattr(sys, "executable", str(cached.parent / "python"))
+    monkeypatch.setenv("UV", "/opt/uv")
+    assert resolve_gonlith_command() == ("/opt/uv", ["tool", "run", "gonlith", "serve"])
+    monkeypatch.delenv("UV")
+    assert resolve_gonlith_command() == (str(cached), ["serve"])
+    monkeypatch.setenv("UV", "/opt/uv")
+    project = _fake_program(tmp_path / "project" / ".venv" / "bin")
+    (project.parents[1] / "CACHEDIR.TAG").write_text("", encoding="utf-8")
+    monkeypatch.setattr(sys, "executable", str(project.parent / "python"))
+    assert resolve_gonlith_command() == (str(project), ["serve"])
