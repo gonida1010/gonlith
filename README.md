@@ -6,7 +6,7 @@ English · [한국어](https://github.com/gonida1010/gonlith/blob/main/README.ko
 
 ![Gonlith showing what your AIs remember about you](https://raw.githubusercontent.com/gonida1010/gonlith/main/docs/images/screen-en.png)
 
-> **Early version.** The way data is stored can still change before the first release. So far it has been used on macOS only.
+> **Early version.** The way data is stored can still change before the first release. Installation and automated tests pass on macOS, Windows and Linux, but so far people have used it day to day on macOS only.
 
 ## What you can do
 

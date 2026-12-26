@@ -6,7 +6,7 @@
 
 ![AI가 나에 대해 기억하는 내용을 보여 주는 Gonlith 화면](https://raw.githubusercontent.com/gonida1010/gonlith/main/docs/images/screen-ko.png)
 
-> **초기 버전입니다.** 첫 정식 버전 전에는 데이터 저장 방식이 바뀔 수 있습니다. 지금까지는 macOS에서만 써 봤습니다.
+> **초기 버전입니다.** 첫 정식 버전 전에는 데이터 저장 방식이 바뀔 수 있습니다. 설치와 자동 시험은 macOS, Windows, Linux에서 모두 통과했지만, 사람이 직접 써 본 것은 아직 macOS뿐입니다.
 
 ## 할 수 있는 일
 

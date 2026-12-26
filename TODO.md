@@ -79,7 +79,7 @@
 - [x] 다른 프로그램용 검색 함수 `TextIndex`: 넣기·찾기·지우기 (`docs/design.md` §9.1)
 - [x] 관리 화면 포트가 겹치면 빈 포트로 열기 (`docs/design.md` §12.1)
 - [x] Windows에서 "뜻으로 찾기" 끄기·포트 겹침 수정, 취약점 자동 검사와 패키지 갱신 (`docs/measurements/release-install.md` §6) · uv audit
-- [ ] GitHub에서 macOS·Linux·Windows 자동 시험 통과 확인 후 README의 지원 범위 갱신
+- [x] GitHub에서 macOS·Linux·Windows 자동 시험 통과 확인 후 README의 지원 범위 갱신
 - [ ] PyPI 계정·pending publisher 등록(사용자), 형식 판 1 고정, 설치 스크립트 기본값을 PyPI로 변경 후 첫 릴리스 (D4)
 - [ ] MCPB 묶음을 만들어 Claude Desktop에서 실제 설치 확인 (V5)
 - [ ] Codex 자동 연결 추가 (`~/.codex/config.toml`)
