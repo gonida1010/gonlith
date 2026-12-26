@@ -92,17 +92,17 @@ class MemoryService:
         self._sync_mirror()
 
     def close(self):
-        self._close_semantic()
+        self.close_semantic()
         self.store.close()
 
-    def _close_semantic(self):
+    def close_semantic(self):
         if self._semantic is not None:
             self._semantic.close()
             self._semantic, self._semantic_stamp = None, None
 
     def semantic_index(self):
         if not semantic_installed(self.home, self.settings):
-            self._close_semantic()
+            self.close_semantic()
             return None
         from gonlith.semantic import SemanticIndex, text_key
 

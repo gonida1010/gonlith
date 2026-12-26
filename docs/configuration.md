@@ -84,6 +84,7 @@
 | `facts.date_line` / `prompt` | 문구 | AI에게 주는 대화 날짜와 지시문. 측정에 쓴 지시문에 잡담 제외를 더함 | 로컬 AI로 예시 대화 1개 확인, 큰 표본은 실사용 |
 | `web.host` | `127.0.0.1` | 로컬 전용 바인딩 (`docs/design.md` §12.1, 외부 노출 금지) | — |
 | `web.port` | `8765` | 관리 화면 기본 포트. 이미 쓰이고 있으면 빈 포트로 열고 알림. `--port`로 고른 포트는 바꾸지 않고 오류로 알림 (`docs/design.md` §12.1) | — |
+| `web.port_probe_seconds` | `0.3` | 기본 포트를 다른 프로그램이 쓰는지 접속해 볼 때 기다리는 시간. Windows는 닫힌 포트의 응답을 늦게 알려 주므로 상한을 둔 판단값 | Windows 실사용 |
 | `web.default_locale` | `auto` | 관리 화면 기본 언어. `auto`는 브라우저 언어를 따름 (문구 파일 `src/gonlith/ui/i18n.json`, `docs/design.md` §12.1) | — |
 | `web.default_theme` | `auto` | 관리 화면 기본 밝기. `auto`는 컴퓨터 설정을 따름 | — |
 | `web.preferences_file` | `preferences.json` | 화면에서 고른 언어·밝기를 저장하는 데이터 폴더 안 파일 | — |

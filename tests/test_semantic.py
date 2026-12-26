@@ -2,6 +2,7 @@
 import hashlib
 import json
 import re
+import shutil
 import sqlite3
 import time
 from pathlib import Path
@@ -13,7 +14,7 @@ from typer.testing import CliRunner
 
 from gonlith import semantic
 from gonlith.cli import app as cli_app
-from gonlith.config import load_settings, semantic_installed, semantic_model_dir
+from gonlith.config import WEIGHTS_FILE, load_settings, semantic_installed, semantic_model_dir, semantic_removal_marker
 from gonlith.service import MemoryService
 from gonlith.setup import probe_stdio_server
 from gonlith.watch import BackgroundWorker, create_backup, list_backups
@@ -332,6 +333,39 @@ def test_turning_it_on_and_off_from_the_management_ui(home, settings, tiny, monk
         assert client.delete("/api/semantic").json() == {"enabled": False}
         assert not (home / settings["semantic"]["database_file"]).exists()
         assert client.get("/api/status").json()["active"] == 1
+
+
+def test_turning_it_off_works_while_another_program_holds_the_files(home, settings, tiny, monkeypatch):
+    semantic.install_model(home, settings)
+    database = home / settings["semantic"]["database_file"]
+    database.write_bytes(b"vectors")
+    folder = semantic_model_dir(home, settings)
+    real_rmtree, real_unlink = shutil.rmtree, Path.unlink
+
+    def busy_unlink(path, missing_ok=False):
+        if path.name.startswith(database.name):
+            raise PermissionError("in use")
+        real_unlink(path, missing_ok=missing_ok)
+
+    monkeypatch.setattr(semantic, "FILE_BUSY_ERRORS", (PermissionError,))
+    monkeypatch.setattr(shutil, "rmtree", lambda path, **_: None if Path(path) == folder else real_rmtree(path, **_))
+    monkeypatch.setattr(Path, "unlink", busy_unlink)
+    semantic.remove_model(home, settings)
+    assert (folder / WEIGHTS_FILE).is_file() and not semantic_installed(home, settings)
+    with pytest.raises(semantic.SemanticError, match="still in use"):
+        semantic.install_model(home, settings)
+    monkeypatch.setattr(shutil, "rmtree", real_rmtree)
+    monkeypatch.setattr(Path, "unlink", real_unlink)
+    MemoryService(home, settings, session="cleanup").close()
+    worker = BackgroundWorker(home, settings)
+    worker.start()
+    deadline = time.monotonic() + 10
+    while semantic_removal_marker(home, settings).exists() and time.monotonic() < deadline:
+        time.sleep(0.02)
+    worker.stop()
+    assert not folder.exists() and not database.exists()
+    semantic.install_model(home, settings)
+    assert semantic_installed(home, settings)
 
 
 def test_failed_install_is_reported_in_the_management_ui(home, settings, tiny):

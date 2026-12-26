@@ -26,23 +26,24 @@ def _open_store():
     return Store.open(home, load_settings(home))
 
 
-def _listen(host, port):
-    if sys.platform != "win32":
-        with socket.socket() as probe:
-            if probe.connect_ex((host, port)) == 0:
-                raise OSError(errno.EADDRINUSE, os.strerror(errno.EADDRINUSE))
+def _listen(host, port, probe_seconds):
+    with socket.socket() as probe:
+        probe.settimeout(probe_seconds)
+        if probe.connect_ex((host, port)) == 0:
+            raise OSError(errno.EADDRINUSE, os.strerror(errno.EADDRINUSE))
     return socket.create_server((host, port))
 
 
-def _open_listener(host, requested, default):
-    port = default if requested is None else requested
+def _open_listener(web, requested):
+    host, probe_seconds = web["host"], float(web["port_probe_seconds"])
+    port = int(web["port"]) if requested is None else requested
     try:
-        return _listen(host, port)
+        return _listen(host, port, probe_seconds)
     except OSError as error:
         if requested is not None:
             typer.echo(f"error: port {port} cannot be used ({error.strerror}). Leave out --port to use any free port.", err=True)
             raise typer.Exit(1) from error
-    listener = _listen(host, 0)
+    listener = socket.create_server((host, 0))
     typer.echo(f"Port {port} is used by another program, so Gonlith opened on port {listener.getsockname()[1]}.")
     return listener
 
@@ -55,7 +56,7 @@ def _run_ui(port: int | None, no_browser: bool):
     home = data_home()
     settings = load_settings(home)
     host = settings["web"]["host"]
-    listener = _open_listener(host, port, int(settings["web"]["port"]))
+    listener = _open_listener(settings["web"], port)
     actual_port = listener.getsockname()[1]
     web_app = create_web_app(home, settings, default_space=os.environ.get(SPACE_ENV), host=host, port=actual_port)
     typer.echo(f"Gonlith UI: {web_app.state.launch_url}")

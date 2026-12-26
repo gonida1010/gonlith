@@ -1,0 +1,21 @@
+# 의존성에 알려진 취약점이 있는지 푸시할 때와 매주 월요일에 확인한다 (uv audit, OSV 데이터베이스)
+name: audit
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "23 0 * * 1"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: astral-sh/setup-uv@36300bab3f61b84e19f32b6bd26b7897f3c7e951 # v10.4.2
+      - run: uv audit --locked --preview-features audit-command

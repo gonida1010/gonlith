@@ -148,12 +148,13 @@ def test_both_languages_have_every_text_the_screen_uses():
 def test_busy_default_port_falls_back_to_a_free_one_but_a_requested_port_is_refused(home, capsys, address):
     with socket.create_server((address, 0)) as other:
         busy = other.getsockname()[1]
-        with _open_listener("127.0.0.1", None, busy) as listener:
+        web = {**load_settings(home)["web"], "port": busy}
+        with _open_listener(web, None) as listener:
             assert listener.getsockname()[1] != busy
         assert str(busy) in capsys.readouterr().out
         refused = CliRunner().invoke(cli_app, ["--port", str(busy), "--no-browser"])
         assert refused.exit_code == 1 and f"port {busy} cannot be used" in refused.stderr
-    with _open_listener("127.0.0.1", None, busy) as listener:
+    with _open_listener(web, None) as listener:
         assert listener.getsockname()[1] == busy
     assert capsys.readouterr().out == ""
 

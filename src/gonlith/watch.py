@@ -10,7 +10,7 @@ import time
 import uuid
 
 from gonlith import entries
-from gonlith.config import semantic_installed
+from gonlith.config import semantic_installed, semantic_removal_marker
 from gonlith.ingest import sha256_hex
 from gonlith.mirror import is_inside_mirror
 from gonlith.service import MemoryService, ServiceError
@@ -720,6 +720,10 @@ class BackgroundWorker:
 
     def _semantic_backlog(self, connection):
         if not semantic_installed(self.home, self.settings):
+            if semantic_removal_marker(self.home, self.settings).exists():
+                from gonlith.semantic import remove_model
+
+                remove_model(self.home, self.settings)
             return False
         from gonlith.semantic import backlog
 

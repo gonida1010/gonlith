@@ -12,7 +12,7 @@ from pathlib import Path
 
 import numpy as np
 
-from gonlith.config import WEIGHTS_FILE, semantic_installed, semantic_model_dir
+from gonlith.config import FILE_BUSY_ERRORS, WEIGHTS_FILE, semantic_installed, semantic_model_dir, semantic_removal_marker
 
 BLOCK_BYTES = 1 << 20
 GRAPH_FILE = "graph.onnx"
@@ -112,6 +112,9 @@ def _download(url, target, entry, timeout, advance):
 def install_model(home, settings, progress=None):
     if semantic_installed(home, settings):
         return semantic_model_dir(home, settings)
+    remove_model(home, settings)
+    if semantic_model_dir(home, settings).exists():
+        raise SemanticError("files of the previous model are still in use; close your AI apps and try again")
     recipe, assets = load_recipe(settings)
     target = semantic_model_dir(home, settings)
     partial = target.with_name(f"{target.name}.{os.getpid()}.partial")
@@ -135,7 +138,7 @@ def install_model(home, settings, progress=None):
         (partial / GRAPH_FILE).write_bytes(assets.joinpath(GRAPH_FILE).read_bytes())
         for name in {rule["file"] for rule in recipe["weights"] if "file" in rule}:
             (partial / name).unlink()
-        shutil.rmtree(target, ignore_errors=True)
+        semantic_removal_marker(home, settings).unlink(missing_ok=True)
         os.replace(partial, target)
     except OSError as error:
         raise SemanticError(f"could not install the semantic search model: {error}") from error
@@ -155,10 +158,21 @@ def backlog(home, settings, root):
 
 
 def remove_model(home, settings):
-    shutil.rmtree(semantic_model_dir(home, settings), ignore_errors=True)
+    folder, marker = semantic_model_dir(home, settings), semantic_removal_marker(home, settings)
     database = Path(home) / settings["semantic"]["database_file"]
-    for suffix in ("", "-journal"):
-        database.with_name(database.name + suffix).unlink(missing_ok=True)
+    if not folder.exists() and not database.exists():
+        marker.unlink(missing_ok=True)
+        return
+    marker.parent.mkdir(parents=True, exist_ok=True)
+    marker.touch()
+    shutil.rmtree(folder, ignore_errors=True)
+    try:
+        for suffix in ("", "-journal"):
+            database.with_name(database.name + suffix).unlink(missing_ok=True)
+    except FILE_BUSY_ERRORS:
+        return
+    if not folder.exists():
+        marker.unlink(missing_ok=True)
 
 
 class Encoder:

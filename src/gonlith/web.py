@@ -494,6 +494,7 @@ def create_web_app(home, settings, *, default_space=None, host=None, port=None, 
 
         if semantic_install["running"]:
             return JSONResponse({"error": "the model is still being installed"}, status_code=409)
+        _service().close_semantic()
         remove_model(home, settings)
         return JSONResponse(_service().semantic_status())
 

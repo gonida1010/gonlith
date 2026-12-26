@@ -25,8 +25,14 @@ def semantic_model_dir(home, settings):
     return Path(home) / settings["semantic"]["models_dir"] / settings["semantic"]["model"]
 
 
+def semantic_removal_marker(home, settings):
+    folder = semantic_model_dir(home, settings)
+    return folder.with_name(f"{folder.name}.removed")
+
+
 def semantic_installed(home, settings):
-    return (semantic_model_dir(home, settings) / WEIGHTS_FILE).is_file()
+    weights = semantic_model_dir(home, settings) / WEIGHTS_FILE
+    return weights.is_file() and not semantic_removal_marker(home, settings).exists()
 
 
 def load_preferences(home, settings):
