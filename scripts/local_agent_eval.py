@@ -28,10 +28,15 @@ def ollama_chat(config, messages, tools):
         return json.loads(response.read())
 
 
-def tool_specs(listed):
+def model_facing(tool):
+    return "model" in ((tool.meta or {}).get("ui") or {}).get("visibility", ["model"])
+
+
+def tool_specs(listed, only_model_facing=False):
     return [
         {"type": "function", "function": {"name": t.name, "description": t.description, "parameters": t.input_schema}}
         for t in listed.tools
+        if model_facing(t) or not only_model_facing
     ]
 
 
@@ -53,11 +58,27 @@ async def seed_memories(home, scenario):
             await client.call_tool("remember", {"content": text, "source": "web"})
 
 
+async def seed_crowd(home, texts):
+    params = StdioServerParameters(command=shutil.which("gonlith"), args=["serve"], env={**os.environ, HOME_ENV: str(home)})
+    async with Client(params) as client:
+        for text in texts:
+            result = await client.call_tool("remember", {"content": text, "source": "conversation"})
+            assert not result.is_error, result.content
+
+
+def crowd_texts(options, count):
+    memories = json.loads((PROJECT_ROOT / options["file"]).read_text(encoding="utf-8"))["memories"]
+    texts = [m["content"] for m in memories if not any(word in m["content"] for word in options["skip_words"])]
+    if count > len(texts):
+        raise SystemExit(f"--crowd must be at most {len(texts)}")
+    return [texts[index * len(texts) // count] for index in range(count)]
+
+
 async def run_session(config, home, user_text, *, inject_profile=False):
     params = StdioServerParameters(command=shutil.which("gonlith"), args=["serve"], env={**os.environ, HOME_ENV: str(home)})
     calls, usage, started = [], {"prompt": 0, "completion": 0}, time.perf_counter()
     async with Client(params) as client:
-        tools = tool_specs(await client.list_tools())
+        tools = tool_specs(await client.list_tools(), config["only_model_facing_tools"])
         system_prompt = client.instructions or ""
         if inject_profile:
             profile = await client.read_resource("gonlith://profile/personal")
@@ -92,8 +113,11 @@ async def run_scenario(config, scenario, *, instructions=None, inject_profile=Fa
     with tempfile.TemporaryDirectory() as home:
         home_path = Path(home)
         write_instructions_override(home_path, instructions)
+        crowd = config["crowd_texts"]
+        await seed_crowd(home_path, crowd[: len(crowd) // 2])
         await seed_memories(home_path, scenario)
         saved = await run_session(config, home_path, scenario["save"], inject_profile=False)
+        await seed_crowd(home_path, crowd[len(crowd) // 2 :])
         asked = await run_session(config, home_path, scenario["ask"], inject_profile=inject_profile)
     remember_calls = [c for c in saved["calls"] if c["tool"] == "remember" and not c["is_error"]]
     remembered = bool(remember_calls)
@@ -163,12 +187,16 @@ def main():
     parser.add_argument("--model", default=None)
     parser.add_argument("--repeats", type=int, default=None)
     parser.add_argument("--variants", nargs="+", default=["shipped"])
+    parser.add_argument("--crowd", type=int, default=0)
+    parser.add_argument("--only-model-facing-tools", action="store_true")
     args = parser.parse_args()
     config = tomllib.loads(args.config.read_text(encoding="utf-8"))
     config["model"] = args.model or config["model"]
+    config["crowd_texts"] = crowd_texts(config["crowd"], args.crowd)
+    config["only_model_facing_tools"] = args.only_model_facing_tools
     repeats = args.repeats or config.get("repeats", 1)
     variants = config.get("variants", {})
-    report = {"model": config["model"], "repeats": repeats, "variants": {}}
+    report = {"model": config["model"], "repeats": repeats, "crowd": len(config["crowd_texts"]), "only_model_facing_tools": args.only_model_facing_tools, "variants": {}}
     for variant_name in args.variants:
         inject_profile = variant_name.endswith("_profile")
         base_key = variant_name.removesuffix("_profile")

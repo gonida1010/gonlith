@@ -238,8 +238,8 @@ def _public_fields(memory):
     return {key: memory[key] for key in keys}
 
 
-def _render_search_text(spaces, notices, blocks, omitted, text_settings):
-    header = f"{len(blocks)} result(s) in spaces {spaces}"
+def _render_search_text(spaces, notices, blocks, omitted, text_settings, *, matched=True):
+    header = f"{len(blocks) if matched else 0} result(s) in spaces {spaces}"
     lines = [header, *notices]
     if omitted:
         lines.append(text_settings["omitted_notice"].format(count=omitted))
@@ -607,6 +607,13 @@ def build_server(service, settings):
     Source = Literal[SOURCES]
     TextList = Annotated[list[str] | None, BeforeValidator(_as_list)]
     SearchWords = Annotated[TextList, Field(description=server_settings["search_words_description"])]
+    Space = Annotated[str | None, Field(description=server_settings["space_description"])]
+    NewSpace = Annotated[bool, Field(description=server_settings["new_space_description"])]
+
+    def usable_space(space, new_space=False):
+        if not space or new_space or service.known_space(space):
+            return space or None, None
+        return None, text_settings["unknown_space_notice"].format(space=space, used=service.default_space)
 
     @server.tool(
         name="remember",
@@ -623,7 +630,8 @@ def build_server(service, settings):
         content: str,
         ctx: Context,
         category: Category | None = None,
-        space: str | None = None,
+        space: Space = None,
+        new_space: NewSpace = False,
         tags: TextList = None,
         search_words: SearchWords = None,
         valid_from: str | None = None,
@@ -631,6 +639,7 @@ def build_server(service, settings):
         source: Source | None = None,
     ) -> CallToolResult:
         category = category or memory_settings["default_category"]
+        space, space_notice = usable_space(space, new_space)
         try:
             outcome = service.remember(
                 content,
@@ -647,6 +656,8 @@ def build_server(service, settings):
             return _error(str(error))
         verb = "already saved as" if outcome["duplicate"] else "saved as"
         message = f"{verb} #{outcome['id']} in space '{outcome['space']}'"
+        if space_notice:
+            message += "\n" + space_notice
         if outcome.get("laundering_suspected"):
             message += "\n" + text_settings["laundering_notice"].format(derived_from=outcome["derived_from"])
         return _result(message, outcome)
@@ -664,37 +675,50 @@ def build_server(service, settings):
     )
     async def search(
         query: str,
-        space: str | None = None,
+        space: Space = None,
         limit: int | None = None,
         as_of: str | None = None,
         kinds: list[Literal["memory", "document"]] | None = None,
     ) -> CallToolResult:
         effective_limit = search_settings["default_limit"] if limit is None else limit
+        space, space_notice = usable_space(space)
         spaces = [space, service.personal_space] if space else None
         try:
             found = service.search(query, spaces=spaces, limit=effective_limit, as_of=as_of, kinds=kinds)
         except ServiceError as error:
             return _error(str(error))
+        matched = bool(found["results"])
+        nearby = [] if matched or (kinds and "memory" not in kinds) else service.no_match_memories(found["spaces"], as_of=as_of)
         nonce = secrets.token_hex(text_settings["nonce_bytes"])
         notices = list(found["warnings"])
+        if space_notice:
+            notices.append(space_notice)
+        if nearby:
+            notices.append(text_settings["no_match_notice"])
         if any(memory["origin"] == "external" for memory in found["results"]):
             notices.append(text_settings["external_notice"])
-        max_chars = search_settings["max_output_chars"]
+        max_chars = search_settings["max_output_chars" if matched else "no_match_max_chars"]
         total = len(found["results"])
         kept, blocks = [], []
-        for memory in found["results"]:
+        for memory in found["results"] or nearby:
             block = _render_memory(memory, text_settings, nonce)
             next_blocks = [*blocks, block]
-            next_omitted = total - len(next_blocks)
-            candidate_text = _render_search_text(found["spaces"], notices, next_blocks, next_omitted, text_settings)
+            next_omitted = max(0, total - len(next_blocks))
+            candidate_text = _render_search_text(
+                found["spaces"], notices, next_blocks, next_omitted, text_settings, matched=matched
+            )
             if len(candidate_text) > max_chars:
-                break
+                if matched:
+                    break
+                continue
             kept.append(memory)
             blocks = next_blocks
-        omitted = total - len(kept)
-        text = _render_search_text(found["spaces"], notices, blocks, omitted, text_settings)
+        omitted = max(0, total - len(kept))
+        text = _render_search_text(found["spaces"], notices, blocks, omitted, text_settings, matched=matched)
+        shown = [_public_fields(memory) for memory in kept]
         structured = {
-            "results": [_public_fields(memory) for memory in kept],
+            "results": shown if matched else [],
+            "not_matches": [] if matched else shown,
             "warnings": found["warnings"],
             "spaces": found["spaces"],
             "omitted": omitted,
@@ -733,10 +757,12 @@ def build_server(service, settings):
     async def ingest(
         source: str,
         ctx: Context,
-        space: str | None = None,
+        space: Space = None,
+        new_space: NewSpace = False,
         tags: list[str] | None = None,
         use_ocr: bool = False,
     ) -> CallToolResult:
+        space, space_notice = usable_space(space, new_space)
         try:
             outcome = service.ingest(
                 source,
@@ -750,6 +776,8 @@ def build_server(service, settings):
             return _error(str(error))
         verb = "already ingested as" if outcome["duplicate"] else "ingested as"
         msg = f"{verb} document #{outcome['id']} ({outcome['title']}, {outcome['chunks']} chunks) in space '{outcome['space']}'"
+        if space_notice:
+            msg += "\n" + space_notice
         if outcome.get("needs_ocr"):
             msg += "\nLow text density detected; consider re-ingesting with use_ocr=True (docling)."
         return _result(msg, outcome)

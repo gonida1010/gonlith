@@ -7,6 +7,10 @@ request_timeout_seconds = 900
 keep_alive = "20s"
 repeats = 3
 
+[crowd]
+file = "eval/memory_semantic_ko_en_v1.json"
+skip_words = ["커피", "땅콩", "알레르기", "채식", "음식", "유당", "uv", "부산", "서울", "coffee", "peanut", "allerg", "Busan", "Seoul", "ruff"]
+
 [variants]
 baseline = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember. Before answering questions that may depend on what you already know about the user or this project, call search. Use forget only when the user asks to remove something; it moves the memory to the trash."
 concise_tags = "Gonlith is the user's shared long-term memory across AI tools. When the user states a preference, a fact about themselves, or a project decision worth keeping, call remember in the user's language and include 2-3 short keyword tags. Before answering questions that may depend on what you already know about the user or this project, call search; if nothing relevant is found, retry once with a broader synonym. Use forget only when the user asks to remove something; it moves the memory to the trash."

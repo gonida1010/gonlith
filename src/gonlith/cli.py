@@ -191,7 +191,7 @@ def undo(
 
 @app.command()
 def setup(
-    client: str | None = typer.Option(None, "--client", help="Client id to connect (e.g. claude_desktop, claude_code, cursor, vscode, gemini_cli, lm_studio)."),
+    client: str | None = typer.Option(None, "--client", help="Client id to connect (e.g. claude_desktop, claude_code, antigravity, cursor, vscode, gemini_cli, lm_studio)."),
     all_detected: bool = typer.Option(False, "--all-detected", help="Connect all detected clients."),
     project: str | None = typer.Option(None, "--project", help="Project directory for project-scoped MCP config."),
     space: str | None = typer.Option(None, "--space", help="Explicit GONLITH_SPACE value to include in config."),
@@ -210,9 +210,10 @@ def setup(
             json.dump({"clients": detected}, sys.stdout, ensure_ascii=False, indent=2)
             sys.stdout.write("\n")
         else:
+            width = max(len(item["display_name"]) for item in detected)
             for item in detected:
                 state = "connected" if item["connected"] else ("detected" if item["detected"] else "not found")
-                typer.echo(f"{item['id']:<15} {item['display_name']:<16} [{state}]  {item['config_path']}")
+                typer.echo(f"{item['id']:<15} {item['display_name']:<{width}} [{state}]  {item['config_path']}")
         return
 
     targets = [client] if client else [item["id"] for item in detect_clients(settings, project_dir=project) if item["detected"]]

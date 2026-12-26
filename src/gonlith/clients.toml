@@ -1,5 +1,5 @@
-# 알려진 MCP 클라이언트의 설정 파일 위치·형식·로컬/외부 구분·호환성 데이터 (docs/design.md §11.4, docs/research.md §12, 확인일 2026-12-04)
-verified_date = "2026-12-04"
+# 알려진 MCP 클라이언트의 설정 파일 위치·형식·로컬/외부 구분·호환성 데이터 (docs/design.md §11.4, docs/research.md §12, 확인일은 verified_date)
+verified_date = "2026-12-26"
 
 [clients.claude_desktop]
 display_name = "Claude Desktop"
@@ -19,7 +19,7 @@ supports_prompts = true
 supports_structured = true
 
 [clients.claude_code]
-display_name = "Claude Code"
+display_name = "Claude Code (terminal, VS Code extension)"
 locality = "external"
 scope = "user_or_project"
 root_key = "mcpServers"
@@ -57,7 +57,7 @@ supports_prompts = true
 supports_structured = true
 
 [clients.vscode]
-display_name = "VS Code"
+display_name = "VS Code (GitHub Copilot)"
 locality = "external"
 scope = "user_or_project"
 root_key = "mcpServers"
@@ -85,9 +85,6 @@ root_key = "mcpServers"
 include_type_stdio = false
 source_url = "https://geminicli.com/docs/tools/mcp-server/"
 detect_bins = ["gemini"]
-detect_dirs_darwin = ["~/.gemini"]
-detect_dirs_linux = ["~/.gemini"]
-detect_dirs_win32 = ["~/.gemini"]
 config_path_darwin = "~/.gemini/settings.json"
 config_path_linux = "~/.gemini/settings.json"
 config_path_win32 = "~/.gemini/settings.json"
@@ -95,6 +92,25 @@ project_config_path = ".gemini/settings.json"
 supports_apps = false
 supports_prompts = true
 supports_structured = true
+
+[clients.antigravity]
+display_name = "Antigravity (app, VS Code extension)"
+locality = "external"
+scope = "user_or_project"
+root_key = "mcpServers"
+include_type_stdio = false
+source_url = "https://antigravity.google/docs/mcp"
+detect_bins = ["agy"]
+detect_dirs_darwin = ["~/.gemini/config", "~/.gemini/antigravity", "/Applications/Antigravity.app"]
+detect_dirs_linux = ["~/.gemini/config", "~/.gemini/antigravity"]
+detect_dirs_win32 = ["~/.gemini/config", "~/.gemini/antigravity"]
+config_path_darwin = "~/.gemini/config/mcp_config.json"
+config_path_linux = "~/.gemini/config/mcp_config.json"
+config_path_win32 = "~/.gemini/config/mcp_config.json"
+project_config_path = ".agents/mcp_config.json"
+supports_apps = true
+supports_prompts = false
+supports_structured = false
 
 [clients.lm_studio]
 display_name = "LM Studio"

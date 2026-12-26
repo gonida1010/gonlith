@@ -259,6 +259,7 @@ Zep/Graphiti ([2501.13956](https://arxiv.org/abs/2501.13956)): 간선마다 유�
 | Claude Desktop | 외부 | `~/Library/Application Support/Claude/claude_desktop_config.json` | — | `mcpServers` | 지원 | 레퍼런스 MCP Apps 호스트 |
 | Claude Code | 외부 | `~/.claude.json` | `.mcp.json` | `mcpServers` | 미지원 (CLI, 텍스트 폴백) | `claude mcp add` 지원 |
 | Cursor | 외부 | `~/.cursor/mcp.json` | `.cursor/mcp.json` | `mcpServers` | 지원 | 프로젝트·전역 병합 |
-| VS Code | 외부 | `~/.copilot/mcp-config.json` | `.vscode/mcp.json` (`servers`, `type:"stdio"`) | `mcpServers` / `servers` | 지원 | 2026 표준은 `mcpServers` (`.mcp.json`·`mcp-config.json`), 구 `.vscode/mcp.json` 호환 유지 |
+| VS Code (GitHub Copilot) | 외부 | `~/.copilot/mcp-config.json` | `.vscode/mcp.json` (`servers`, `type:"stdio"`) | `mcpServers` / `servers` | 지원 | 2026 표준은 `mcpServers` (`.mcp.json`·`mcp-config.json`), 구 `.vscode/mcp.json` 호환 유지 |
 | Gemini CLI | 외부 | `~/.gemini/settings.json` | `.gemini/settings.json` | `mcpServers` | 미지원 (CLI, 텍스트 폴백) | 서버 이름에 `_` 미사용 권장(`gonlith` 안전) |
+| Antigravity (앱·CLI·VS Code 확장) | 외부 | `~/.gemini/config/mcp_config.json` | `.agents/mcp_config.json` | `mcpServers` | 앱만 지원 | [공식 문서](https://antigravity.google/docs/mcp)와 확장 1.13.0 안내, `agy` 1.5.30의 등록 결과로 확인 (2026-12-26). Gemini CLI와 `~/.gemini`를 함께 쓰므로 폴더만 보고 구분하지 않음 |
 | LM Studio | 로컬 | `~/.lmstudio/mcp.json` | — | `mcpServers` | 미지원 | 로컬 모델 호스트(`local_only` 대상) |

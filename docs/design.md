@@ -311,6 +311,7 @@
   * 화면과 검색 결과에는 보이지 않는다. 내용을 고치면 옛 낱말은 비운다.
   * 의미 검색 벡터에는 섞지 않는다. 이득이 1~2점이고 정리함의 문턱까지 바뀐다.
 * **순위 보정:** `pinned`는 올리고(의미 검색에서는 점수가 거의 같은 결과 사이에서만), 오래된 것·보관된 것은 내리며, 이후 최근성·조회 빈도 보정(reconsolidation)을 측정 후 반영한다. 보정 가중치는 설정값이며 측정으로 정한다.
+* **맞는 결과가 없을 때:** AI의 `search` 결과가 0개면 같은 공간의 중요 표시한 기억과 최근 기억을 몇 개 함께 준다(`search.no_match_pinned`, `search.no_match_recent`). 찾은 것이 아니라고 밝히고, 구조화 결과에서도 `results`가 아닌 `not_matches`에 담는다. 외부에서 온 글, 다른 공간의 기억, 문서는 넣지 않는다. 화면과 CLI 검색은 그대로 0개로 보여 준다. 효과는 기억이 적을 때만 확인됐다: 로컬 모델 5종의 일상 질문 60개에서 기억 1개일 때 31 → 41개, 약 90개일 때 33 → 35개 (`docs/measurements/s2-mcp-core.md` §8).
 * **시점 검색:** `as_of` — 그 시점에 유효했던 기억만 찾는다(`valid_from`·`valid_to` 기준, S2부터 지원).
 * **평가셋:** 회사 데이터 없이 직접 만든 한국어·영어 기억 질의 + 공개 문서 질의. 표본은 시드를 고정한다.
 
@@ -372,10 +373,10 @@
 
 | 도구 | 하는 일 | 주요 입력 | `ToolAnnotations` |
 | :--- | :--- | :--- | :--- |
-| `remember` | 기억 저장 (같은 내용이 있으면 새로 만들지 않고 알려 줌) | `content`, `category?`, `space?`, `tags?`, `valid_from?`, `valid_to?`, `source?`, `replaces?` | `read_only=False`, `destructive=False`, `idempotent=True`, `open_world=False` |
+| `remember` | 기억 저장 (같은 내용이 있으면 새로 만들지 않고 알려 줌) | `content`, `category?`, `space?`, `new_space?`, `tags?`, `valid_from?`, `valid_to?`, `source?`, `replaces?` | `read_only=False`, `destructive=False`, `idempotent=True`, `open_world=False` |
 | `search` | 기억·노트·문서 검색 | `query`, `space?`, `kinds?`, `as_of?`, `limit?` | `read_only=True`, `destructive=False`, `idempotent=True`, `open_world=False` |
 | `forget` | 휴지통으로 | `id`, `reason?` | `read_only=False`, `destructive=False`, `idempotent=False`, `open_world=False` |
-| `ingest` | 파일 경로·웹 주소 수집 (장기 작업은 MCP Tasks 확장으로 비동기 처리) | `source`, `space?`, `tags?` | `read_only=False`, `destructive=False`, `idempotent=True`, `open_world=True` |
+| `ingest` | 파일 경로·웹 주소 수집 (장기 작업은 MCP Tasks 확장으로 비동기 처리) | `source`, `space?`, `new_space?`, `tags?` | `read_only=False`, `destructive=False`, `idempotent=True`, `open_world=True` |
 | `organize` | 정리 제안 목록·해결. `connected_ai` 처리자가 켜졌을 때만 노출 (장기 실행 시 MCP Tasks) | `action`, `suggestion_id?`, `resolution?` | `read_only=False`, `destructive=False`, `idempotent=False`, `open_world=False` |
 
 * **리소스:**
@@ -400,6 +401,7 @@
   3. 기본 공간
 * `setup`이 프로젝트 폴더 단위 설정(예: Claude Code `.mcp.json`)을 만들 때 폴더 이름으로 공간을 채운다. MCP Roots는 폐지 예정이라 쓰지 않는다 (확인).
 * 검색은 기본적으로 현재 공간 + `나`(개인) 공간을 함께 본다. 범위는 설정값이다.
+* **AI가 지어낸 공간 이름:** AI가 도구 인자로 준 이름이 저장소에 없으면 현재 공간을 쓰고, 그 사실을 결과에 알린다. 새 공간은 사용자가 요청해 `new_space=true`를 줄 때만 만든다. 화면·CLI·`GONLITH_SPACE`로 정한 이름은 그대로 쓴다.
 
 ### 11.3 공간 공개 범위 (개인 기억 보호, 쉬운 방식)
 

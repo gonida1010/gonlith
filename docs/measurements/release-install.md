@@ -20,7 +20,12 @@
 | :--- | :--- | :--- |
 | Claude Code 2.1.330 | 임시 홈 폴더에 `connect_client`로 연결 후 `claude mcp list` | Connected |
 | Claude Desktop | 앱은 있으나 설정 폴더가 없어 탐지되지 않음 → `/Applications/Claude.app`도 찾도록 수정 | 연결은 미확인 |
-| VS Code, Cursor, Gemini CLI, LM Studio | 공식 문서만 확인 | 연결은 미확인 |
+| Claude Code VS Code 확장 2.1.358 | 확장에 든 프로그램을 임시 설정 폴더에서 로그인 없이 실행 (2026-12-26) | Connected, AI용 도구 5개와 프롬프트 3개 인식. 확장 화면에서의 대화는 미확인 |
+| Antigravity VS Code 확장 1.13.0 | 임시 홈 폴더에서 `agy mcp add`로 등록해 파일 위치·형식 확인 (2026-12-26) | 등록됨. 실제 대화는 미확인 |
+| VS Code(GitHub Copilot), Cursor, Gemini CLI, LM Studio | 공식 문서만 확인 | 연결은 미확인 |
+
+* **Antigravity를 Gemini CLI로 잘못 알아봄 (수정):** 둘 다 `~/.gemini`를 쓰는데 폴더만 보고 Gemini CLI로 판단해 Antigravity가 읽지 않는 `settings.json`에 연결을 적었다. 이제 Gemini CLI는 `gemini` 명령이나 `settings.json`이 있을 때만 탐지한다.
+* **이름이 헷갈림 (수정):** "VS Code" 항목은 GitHub Copilot 설정에 연결한다. VS Code 안의 Claude·Antigravity 확장은 각자의 설정을 읽으므로 이름에 드러나게 했다.
 
 ## 3. 그 밖에 찾은 것
 

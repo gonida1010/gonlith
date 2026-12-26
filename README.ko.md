@@ -48,10 +48,11 @@ gonlith
 
 | 앱 | 연결 버튼 | 대화창 안에서 Gonlith 화면 보기 | 확인 방법 |
 | :-- | :-- | :-- | :-- |
-| Claude Code | 있음 | 안 됨 | 2026년 12월에 실제로 연결 |
+| Claude Code (터미널, VS Code 확장) | 있음 | 안 됨 | 2026년 12월에 실제로 연결 |
+| Antigravity (앱, VS Code 확장) | 있음 | 앱만 됨 | 등록까지 확인, 대화는 아직 |
 | Claude Desktop | 있음 | 됨 | 공식 문서 |
 | Cursor | 있음 | 됨 | 공식 문서 |
-| VS Code | 있음 | 됨 | 공식 문서 |
+| VS Code의 GitHub Copilot | 있음 | 됨 | 공식 문서 |
 | Gemini CLI | 있음 | 안 됨 | 공식 문서 |
 | LM Studio | 있음 | 안 됨 | 공식 문서 |
 | Codex | 아직 없음 | – | `codex mcp add gonlith -- gonlith serve` 실행 |

@@ -48,10 +48,11 @@ To update, run the install command again. To remove Gonlith, disconnect your app
 
 | App | Connect button | Gonlith screen inside the chat | Checked how |
 | :-- | :-- | :-- | :-- |
-| Claude Code | Yes | No | Connected for real, December 2026 |
+| Claude Code (terminal, VS Code extension) | Yes | No | Connected for real, December 2026 |
+| Antigravity (app, VS Code extension) | Yes | App only | Registered with it; not yet tried in a chat |
 | Claude Desktop | Yes | Yes | From its documentation |
 | Cursor | Yes | Yes | From its documentation |
-| VS Code | Yes | Yes | From its documentation |
+| GitHub Copilot in VS Code | Yes | Yes | From its documentation |
 | Gemini CLI | Yes | No | From its documentation |
 | LM Studio | Yes | No | From its documentation |
 | Codex | Not yet | – | Run `codex mcp add gonlith -- gonlith serve` |

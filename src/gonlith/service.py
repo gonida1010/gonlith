@@ -505,6 +505,27 @@ class MemoryService:
             warnings.append(f"store integrity problems: {len(self.state.problems)} (run `gonlith verify`)")
         return {"results": results, "warnings": warnings, "spaces": scope, "ranking": ranking}
 
+    def known_space(self, space):
+        self.refresh()
+        if space in (self.default_space, self.personal_space) or space in self.settings["spaces"]["visibility"]:
+            return True
+        return any(item["space"] == space for items in (self.state.memories, self.state.documents) for item in items.values())
+
+    def no_match_memories(self, spaces, *, as_of=None):
+        options = self.settings["search"]
+        room = {True: options["no_match_pinned"], False: options["no_match_recent"]}
+        chosen = {True: [], False: []}
+        for position, memory in sorted(self._active().items(), reverse=True):
+            group = chosen[bool(memory["pinned"])]
+            if memory["space"] not in spaces or memory["origin"] == "external" or len(group) >= room[bool(memory["pinned"])]:
+                continue
+            if as_of is not None and not entries.instant_matches_window(as_of, memory["valid_from"], memory["valid_to"]):
+                continue
+            content = read_content(self.state, self.store, position)
+            if content is not None:
+                group.append(dict(memory, id=position, kind="memory", content=content, score=0.0))
+        return [*chosen[True], *chosen[False]]
+
     def forget(self, memory_id, *, client, reason=None, writer="agent"):
         self.refresh()
         item = self.state.memories.get(memory_id) or self.state.documents.get(memory_id)

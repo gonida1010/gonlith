@@ -16,7 +16,7 @@ from gonlith.web import create_web_app
 def test_clients_catalog_has_sources_and_verified_date():
     catalog = load_clients_catalog()
     assert catalog["verified_date"] >= "2026-12-04"
-    expected = {"claude_desktop", "claude_code", "cursor", "vscode", "gemini_cli", "lm_studio"}
+    expected = {"claude_desktop", "claude_code", "cursor", "vscode", "gemini_cli", "antigravity", "lm_studio"}
     assert expected <= set(catalog["clients"])
     for spec in catalog["clients"].values():
         assert spec["source_url"].startswith("https://")
@@ -159,3 +159,18 @@ def test_one_off_uvx_run_is_not_connected_by_its_cache_path(tmp_path, monkeypatc
     (project.parents[1] / "CACHEDIR.TAG").write_text("", encoding="utf-8")
     monkeypatch.setattr(sys, "executable", str(project.parent / "python"))
     assert resolve_gonlith_command() == (str(project), ["serve"])
+
+
+def test_antigravity_is_not_mistaken_for_gemini_cli(tmp_path, home, monkeypatch):
+    monkeypatch.setattr("gonlith.setup.shutil.which", lambda name: None)
+    settings = load_settings(home)
+    fake_home = tmp_path / "user"
+    config = fake_home / ".gemini" / "config" / "mcp_config.json"
+    config.parent.mkdir(parents=True)
+    config.write_text(json.dumps({"mcpServers": {"other": {"command": "/bin/echo"}}}), encoding="utf-8")
+
+    found = {c["id"]: c for c in detect_clients(settings, platform_name="darwin", user_home=fake_home)}
+    assert found["antigravity"]["detected"] is True and found["gemini_cli"]["detected"] is False
+    connect_client("antigravity", settings, platform_name="darwin", user_home=fake_home, executable_override="/opt/bin/gonlith")
+    assert set(json.loads(config.read_text(encoding="utf-8"))["mcpServers"]) == {"other", "gonlith"}
+    assert not (fake_home / ".gemini" / "settings.json").exists()

@@ -297,3 +297,100 @@ def test_words_sent_as_one_text_are_accepted_and_split(server):
     assert not first.is_error
     assert job.structured_content["results"][0]["tags"] == ["경력", "일"]
     assert address.structured_content["results"][0]["content"] == "사용자는 포항에 산다"
+
+
+def test_search_without_a_match_offers_own_pinned_and_recent_memories_marked_as_no_match(server):
+    app, settings = server
+
+    async def steps(client):
+        await client.call_tool("remember", {"content": "땅콩 알레르기가 있다"})
+        await client.call_tool("remember", {"content": "zebra page text", "source": "web"})
+        await client.call_tool("remember", {"content": "old plan", "valid_to": "2020-01-01"})
+        missed = await client.call_tool("search", {"query": "qqqq"})
+        dated = await client.call_tool("search", {"query": "qqqq", "as_of": "2026-01-01"})
+        documents = await client.call_tool("search", {"query": "qqqq", "kinds": ["document"]})
+        matched = await client.call_tool("search", {"query": "땅콩"})
+        return missed, dated, documents, matched
+
+    missed, dated, documents, matched = run(app, steps)
+    assert missed.structured_content["results"] == []
+    assert [item["content"] for item in missed.structured_content["not_matches"]] == ["old plan", "땅콩 알레르기가 있다"]
+    assert text_of(missed).startswith("0 result(s)")
+    assert settings["text"]["no_match_notice"] in text_of(missed)
+    assert "땅콩" in text_of(missed) and "zebra" not in text_of(missed)
+    assert [item["content"] for item in dated.structured_content["not_matches"]] == ["땅콩 알레르기가 있다"]
+    assert documents.structured_content["not_matches"] == []
+    assert matched.structured_content["not_matches"] == []
+    assert settings["text"]["no_match_notice"] not in text_of(matched)
+
+
+@pytest.mark.parametrize("server", [{"search": {"no_match_pinned": 1, "no_match_recent": 2}}], indirect=True)
+def test_pinned_memories_come_first_and_each_group_is_limited(server):
+    app, _ = server
+
+    async def steps(client):
+        ids = [
+            (await client.call_tool("remember", {"content": f"memory number {word}"})).structured_content["id"]
+            for word in ("one", "two", "three", "four", "five")
+        ]
+        for position in ids[:2]:
+            await client.call_tool("ui_revise", {"id": position, "pinned": True})
+        return ids, await client.call_tool("search", {"query": "qqqq"})
+
+    ids, missed = run(app, steps)
+    assert [item["id"] for item in missed.structured_content["not_matches"]] == [ids[1], ids[4], ids[3]]
+
+
+@pytest.mark.parametrize("server", [{"search": {"no_match_max_chars": 700}}], indirect=True)
+def test_memories_offered_without_a_match_respect_the_character_budget(server):
+    app, _ = server
+
+    async def steps(client):
+        for word in ("one", "two", "three"):
+            await client.call_tool("remember", {"content": word * 60})
+        await client.call_tool("remember", {"content": "long " * 400})
+        return await client.call_tool("search", {"query": "qqqq"})
+
+    missed = run(app, steps)
+    assert len(text_of(missed)) <= 700
+    assert 0 < len(missed.structured_content["not_matches"]) < 3
+    assert not any(item["content"].startswith("long") for item in missed.structured_content["not_matches"])
+    assert missed.structured_content["omitted"] == 0
+
+
+def test_made_up_space_falls_back_to_the_current_space_and_says_so(server):
+    app, _ = server
+
+    async def steps(client):
+        made_up = await client.call_tool("remember", {"content": "패키지 관리는 uv로 한다", "space": "project"})
+        elsewhere = await client.call_tool("search", {"query": "uv", "space": "other"})
+        created = await client.call_tool("remember", {"content": "여행 짐 목록", "space": "travel", "new_space": True})
+        reused = await client.call_tool("remember", {"content": "여권 챙기기", "space": "travel"})
+        outside = await client.call_tool("search", {"query": "여권"})
+        inside = await client.call_tool("search", {"query": "여권", "space": "travel"})
+        return made_up, elsewhere, created, reused, outside, inside
+
+    made_up, elsewhere, created, reused, outside, inside = run(app, steps)
+    assert made_up.structured_content["space"] == "personal" and "'project'" in text_of(made_up)
+    assert len(elsewhere.structured_content["results"]) == 1 and "'other'" in text_of(elsewhere)
+    assert created.structured_content["space"] == reused.structured_content["space"] == "travel"
+    assert "There is no space" not in text_of(created) + text_of(reused)
+    assert outside.structured_content["results"] == []
+    assert all(item["space"] == "personal" for item in outside.structured_content["not_matches"])
+    assert len(inside.structured_content["results"]) == 1
+
+
+def test_ingest_uses_the_current_space_for_a_made_up_name_and_can_create_one_on_request(server, tmp_path):
+    app, _ = server
+    first, second = tmp_path / "first.md", tmp_path / "second.md"
+    first.write_text("# 회의\n\n첫 번째 문서 내용", encoding="utf-8")
+    second.write_text("# 여행\n\n두 번째 문서 내용", encoding="utf-8")
+
+    async def steps(client):
+        made_up = await client.call_tool("ingest", {"source": str(first), "space": "project"})
+        created = await client.call_tool("ingest", {"source": str(second), "space": "travel", "new_space": True})
+        return made_up, created
+
+    made_up, created = run(app, steps)
+    assert made_up.structured_content["space"] == "personal" and "no space named 'project'" in text_of(made_up)
+    assert created.structured_content["space"] == "travel" and "no space named" not in text_of(created)

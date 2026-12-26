@@ -83,7 +83,10 @@
 - [ ] PyPI 계정·pending publisher 등록(사용자), 형식 판 1 고정, 설치 스크립트 기본값을 PyPI로 변경 후 첫 릴리스 (D4)
 - [x] MCPB 묶음 만들기와 풀어서 실행 확인 (`docs/measurements/release-install.md` §7) · mcpb 형식 0.4, uv
 - [x] 로컬 모델 5종으로 저장→찾기→답하기 전체 과정 재측정 (`docs/measurements/s2-mcp-core.md` §7) · ollama
-- [ ] 검색 결과가 없을 때와 AI가 없는 공간 이름을 쓸 때의 처리 개선, 로컬 모델 5종으로 재측정 (`docs/measurements/s2-mcp-core.md` §7)
+- [x] 검색 결과가 없을 때와 AI가 없는 공간 이름을 쓸 때의 처리 개선, 로컬 모델 5종으로 재측정 (`docs/measurements/s2-mcp-core.md` §8) · ollama
+- [ ] 기억이 많을 때 단어 검색이 관계없는 기억만 내놓는 문제 줄이기 (`docs/measurements/s2-mcp-core.md` §8)
+- [x] Antigravity 자동 연결 추가와 Gemini CLI 오탐지 수정 (`docs/measurements/release-install.md` §2)
+- [ ] Claude Code·Antigravity VS Code 확장 대화창에서 저장·찾기 확인 (`docs/measurements/release-install.md` §2)
 - [ ] MCPB 묶음을 Claude Desktop에서 실제 설치 확인 (V5)
 - [ ] Codex 자동 연결 추가 (`~/.codex/config.toml`)
 - [ ] S13 다른 컴퓨터에서 접속: HTTP + 비밀 키, 릴리스와 S10·S11 다음 (V2, `docs/design.md` §16) · mcp
